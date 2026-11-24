@@ -117,6 +117,10 @@ If something looks wrong only after using the lobby, and not when you load the s
 - **Script errors from other mods at startup are normal.** They're setting up in the lobby's game and may complain in the Papyrus log.
 - **Not tested yet:** Mod Organizer 2, other main menu mods, ultrawide screens.
 
+## Translating
+
+Character Select's own text (buttons, the layout editor and messages) is in English for now. To translate it, copy `Interface\Translations\CharSelect_ENGLISH.txt` to `CharSelect_<LANGUAGE>.txt` for your game's language (as in `sLanguage` in `Skyrim.ini`, for example `CharSelect_FRENCH.txt`), and translate the text after the tab on each line. Keep the part before the tab, and any `{0}`, `{1}` (they're filled in, in any order you put them). Save it as UTF-16 LE (UCS-2 LE BOM), like the game's other translation files. Anything you leave out shows in English. Translations are welcome: send them in an issue or on Nexus.
+
 ## Uninstalling
 
 Remove it with your mod manager. It leaves a few small files per character behind. They're safe to delete any time, and come back the next time you load or save that character with the mod installed.

@@ -16,6 +16,7 @@
 #include "core/Encoding.h"
 #include "core/FormKey.h"
 #include "core/LayoutMath.h"
+#include "core/Strings.h"
 #include "core/Text.h"
 #include "core/UiRules.h"
 
@@ -250,7 +251,7 @@ namespace charselect::lobby
 			++g_enterGeneration;  // nothing the failed lobby scheduled runs on
 			if (g_onFailure) {
 				// The technical reason is in the log; players get a plain message.
-				g_onFailure("Could not load the character select screen. See CharSelect.log for details.", false);
+				g_onFailure(strings::Get(strings::Str::kLobbyFailed), false);
 			}
 		}
 
@@ -1087,10 +1088,7 @@ namespace charselect::lobby
 				g_onReady();
 			}
 			if (g_triedFallback) {
-				RE::DebugMessageBox(std::format("CharSelect: The location set in CharSelect.ini (sLobbyCell = {}) couldn't be loaded, so another one "
-												"is shown. Check its spelling, and that the mod it comes from is installed.",
-					g_lobbyCell)
-										.c_str());
+				RE::DebugMessageBox(("CharSelect: " + strings::Get(strings::Str::kLobbyCellFallback, { g_lobbyCell })).c_str());
 			}
 		}
 
@@ -1103,7 +1101,7 @@ namespace charselect::lobby
 				return;
 			}
 			const auto done = std::ranges::count_if(g_slots, [](const Slot& s) { return s.finished; });
-			SelectMenu::SetSplashText(std::format("Loading characters  {} / {}", done, g_slots.size()));
+			SelectMenu::SetSplashText(strings::Get(strings::Str::kSplashCharactersCount, { std::to_string(done), std::to_string(g_slots.size()) }));
 			const bool allDone = static_cast<std::size_t>(done) == g_slots.size();
 			if (!allDone) {
 				return;
@@ -2255,7 +2253,7 @@ namespace charselect::lobby
 		}
 		if (slots.empty()) {
 			if (g_onFailure) {
-				g_onFailure("No saved characters found.", true);
+				g_onFailure(strings::Get(strings::Str::kNoCharacters), true);
 			}
 			return;
 		}
@@ -2315,7 +2313,7 @@ namespace charselect::lobby
 		// scene again until everyone is in place (otherwise actors are seen
 		// popping in and getting dressed).
 		if (!SelectMenu::IsOpen()) {
-			SelectMenu::ShowSplash("Loading characters");
+			SelectMenu::ShowSplash(strings::Get(strings::Str::kSplashCharacters));
 		}
 		if (g_spawnScheduled) {
 			return;
@@ -2346,13 +2344,14 @@ namespace charselect::lobby
 
 		std::string KindOf(const Slot& a_slot)
 		{
+			using strings::Str;
 			if (a_slot.placeholder) {
-				return "placeholder";
+				return strings::Get(Str::kKindPlaceholder);
 			}
 			if (a_slot.rest.sit && a_slot.furniture && a_slot.rest.marker.empty()) {
-				return a_slot.rest.sleep ? "asleep" : "seated";
+				return strings::Get(a_slot.rest.sleep ? Str::kKindAsleep : Str::kKindSeated);
 			}
-			std::string kind = a_slot.rest.name == "stand" ? "standing" : a_slot.rest.name;
+			std::string kind = a_slot.rest.name == "stand" ? strings::Get(Str::kKindStanding) : a_slot.rest.name;
 			std::ranges::replace(kind, '_', ' ');
 			return kind;
 		}
@@ -2365,15 +2364,16 @@ namespace charselect::lobby
 
 		std::string SeatLabel(const Slot& a_slot)
 		{
+			using strings::Str;
 			auto furniture = a_slot.furniture.get();
 			if (!furniture) {
-				return "none";
+				return strings::Get(Str::kNone);
 			}
 			if (a_slot.placedFurniture) {
-				return a_slot.rest.marker.empty() ? "placed furniture" : "pose marker";
+				return strings::Get(a_slot.rest.marker.empty() ? Str::kPlacedFurniture : Str::kPoseMarker);
 			}
 			const char* name = furniture->GetDisplayFullName();
-			return name && *name ? text::ToUtf8(name) : std::format("furniture {:08X}", furniture->GetFormID());
+			return name && *name ? text::ToUtf8(name) : strings::Get(Str::kFurniture, { std::format("{:08X}", furniture->GetFormID()) });
 		}
 
 		// The cell's own seats (or beds) the editor's seat picker cycles
@@ -2403,28 +2403,30 @@ namespace charselect::lobby
 		{
 			std::vector<EditTarget> targets;
 			EditTarget              camera;
-			camera.label = "Camera";
+			camera.label = strings::Get(strings::Str::kCamera);
 			camera.camera = true;
-			camera.detail = std::format("x {:.0f}  y {:.0f}  z {:.0f}{}turn {}\xC2\xB0{}tilt {}\xC2\xB0", g_stage.camera.x, g_stage.camera.y,
-				g_stage.camera.z, "   ", geometry::Degrees(g_stage.cameraYaw), "   ", static_cast<int>(std::lround(g_stage.cameraPitch * 180.0f / RE::NI_PI)));
+			camera.detail = strings::Get(strings::Str::kCameraDetail,
+				{ std::format("{:.0f}", g_stage.camera.x), std::format("{:.0f}", g_stage.camera.y), std::format("{:.0f}", g_stage.camera.z),
+					std::to_string(geometry::Degrees(g_stage.cameraYaw)), std::to_string(std::lround(g_stage.cameraPitch * 180.0f / RE::NI_PI)) });
 			targets.push_back(std::move(camera));
 			for (std::size_t i = 0; i < g_slots.size(); ++i) {
 				const auto& slot = g_slots[i];
 				EditTarget  t;
 				t.label = std::format("{}  {}", i + 1, slot.view.name);
 				t.kind = KindOf(slot);
-				t.detail = std::format("x {:.0f}  y {:.0f}  z {:.0f}   facing {}\xC2\xB0", slot.pos.x, slot.pos.y, slot.pos.z, geometry::Degrees(slot.heading));
+				t.detail = strings::Get(strings::Str::kSlotDetail, { std::format("{:.0f}", slot.pos.x), std::format("{:.0f}", slot.pos.y),
+																	   std::format("{:.0f}", slot.pos.z), std::to_string(geometry::Degrees(slot.heading)) });
 				const bool sits = slot.rest.sit || (slot.select && slot.select->sit);
 				if (slot.furniture && !slot.placedFurniture && sits) {
 					t.movable = false;
-					t.note = "Uses a seat.";
+					t.note = strings::Get(strings::Str::kUsesSeat);
 				}
 				t.rest = PoseLabel(slot.rest.name);
-				t.select = slot.select ? PoseLabel(slot.select->name) : "none";
+				t.select = slot.select ? PoseLabel(slot.select->name) : strings::Get(strings::Str::kNone);
 				t.seat = SeatLabel(slot);
 				const auto needsSeat = [&](const poses::Pose& a_pose) { return a_pose.sit && a_pose.marker.empty() && !slot.furniture; };
 				if (needsSeat(slot.rest) || (slot.select && needsSeat(*slot.select))) {
-					t.poseNote = "This pose needs a seat.";
+					t.poseNote = strings::Get(strings::Str::kPoseNeedsSeat);
 				}
 				targets.push_back(std::move(t));
 			}
@@ -2623,7 +2625,7 @@ namespace charselect::lobby
 		if (a_save) {
 			if (!SaveEdits()) {
 				// The editor stays open with the changes, to SAVE again or cancel.
-				RE::DebugMessageBox("CharSelect: Couldn't save the layout. Your changes are still there: try SAVE again. See CharSelect.log.");
+				RE::DebugMessageBox(("CharSelect: " + strings::Get(strings::Str::kLayoutSaveFailed)).c_str());
 				return;
 			}
 		} else {
@@ -2727,7 +2729,7 @@ namespace charselect::lobby
 		}
 		const auto cell = LayoutKey();
 		if (!layout::Clear(cell)) {
-			RE::DebugMessageBox("CharSelect: Couldn't reset the layout. See CharSelect.log.");
+			RE::DebugMessageBox(("CharSelect: " + strings::Get(strings::Str::kLayoutResetFailed)).c_str());
 			return;
 		}
 		logger::info("Lobby: editor reset '{}' to the built-in layout", cell);

@@ -39,7 +39,8 @@ namespace charselect::ui
 		[[nodiscard]] float FromBottom(float a_y) const { return bottom - (kStageH - a_y); }
 	};
 
-	// "2026-10-13 20:48:15" -> "13 Oct 2026"; anything else unchanged.
+	// "2026-10-13 20:48:15" -> "13 Oct 2026", in the game's language;
+	// anything else unchanged.
 	[[nodiscard]] std::string FriendlyDate(const std::string& a_when);
 
 	// Left/Right on the select screen: the slot next to a_selected in the

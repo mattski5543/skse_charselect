@@ -2,6 +2,8 @@
 
 #include "core/UiRules.h"
 
+#include "core/Strings.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -11,7 +13,7 @@ namespace charselect::ui
 {
 	std::string FriendlyDate(const std::string& a_when)
 	{
-		static constexpr std::array<const char*, 12> kMonths{ "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+		using strings::Str;
 		if (a_when.size() < 10) {
 			return a_when;
 		}
@@ -20,7 +22,8 @@ namespace charselect::ui
 		if (month < 1 || month > 12) {
 			return a_when;
 		}
-		return std::format("{} {} {}", day, kMonths[month - 1], a_when.substr(0, 4));
+		const auto name = strings::Get(static_cast<Str>(static_cast<int>(Str::kJan) + month - 1));
+		return strings::Get(Str::kDate, { std::to_string(day), name, a_when.substr(0, 4) });
 	}
 
 	bool IsOtherModsHudMenu(std::string_view a_name, bool a_alwaysOpen)

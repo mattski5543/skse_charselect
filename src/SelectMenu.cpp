@@ -7,10 +7,14 @@
 #include "Frontend.h"
 #include "Lobby.h"
 #include "Util.h"
+#include "core/Strings.h"
 #include "core/UiRules.h"
 
 namespace charselect
 {
+	using strings::Get;
+	using strings::Str;
+
 	namespace
 	{
 		constexpr float kStageW = charselect::ui::Frame::kStageW;
@@ -33,11 +37,11 @@ namespace charselect
 		// Editor step sizes: distance in game units, turn in degrees.
 		struct Step
 		{
-			const char* name;
-			float       distance;
-			float       degrees;
+			Str   name;
+			float distance;
+			float degrees;
 		};
-		constexpr std::array<Step, 3> kSteps{ { { "FINE", 2.0f, 1.0f }, { "NORMAL", 10.0f, 5.0f }, { "COARSE", 40.0f, 15.0f } } };
+		constexpr std::array<Step, 3> kSteps{ { { Str::kStepFine, 2.0f, 1.0f }, { Str::kStepNormal, 10.0f, 5.0f }, { Str::kStepCoarse, 40.0f, 15.0f } } };
 
 		struct Hit
 		{
@@ -204,6 +208,14 @@ namespace charselect
 					tf.Invoke("setNewTextFormat", nullptr, &fmt, 1);
 				}
 				tf.SetMember("text", RE::GFxValue(a_text.c_str()));
+				// Text wider than its field (a longer translation) gets smaller
+				// to fit, rather than cut off.
+				const float room = a_w - 4.0f;  // the field's 2-pixel margins
+				const float width = TextWidth(tf);
+				if (fmt.IsObject() && room > 0.0f && width > room) {
+					fmt.SetMember("size", RE::GFxValue(std::floor((std::max)(a_size * room / width, a_size * 0.6))));
+					tf.Invoke("setTextFormat", nullptr, &fmt, 1);
+				}
 				return tf;
 			}
 
@@ -406,14 +418,14 @@ namespace charselect
 		struct MenuItem
 		{
 			const char* id;
-			const char* label;
+			Str         label;
 			void (*action)();
 		};
 		const std::array<MenuItem, 4> kMenuItems{ {
-			{ "newgame", "NEW GAME", []() { FadeThen([]() { QueueTask([]() { frontend::ReturnToMainMenu(frontend::Action::kNewGame); }); }); } },
-			{ "load", "LOAD", []() { OpenLoad(); } },
-			{ "mainmenu", "MAIN MENU", []() { FadeThen([]() { QueueTask([]() { frontend::ReturnToMainMenu(frontend::Action::kClassicMenu); }); }); } },
-			{ "quit", "QUIT", []() { FadeThen([]() { QueueTask([]() { frontend::Quit(); }); }); } },
+			{ "newgame", Str::kNewGame, []() { FadeThen([]() { QueueTask([]() { frontend::ReturnToMainMenu(frontend::Action::kNewGame); }); }); } },
+			{ "load", Str::kLoad, []() { OpenLoad(); } },
+			{ "mainmenu", Str::kMainMenu, []() { FadeThen([]() { QueueTask([]() { frontend::ReturnToMainMenu(frontend::Action::kClassicMenu); }); }); } },
+			{ "quit", Str::kQuit, []() { FadeThen([]() { QueueTask([]() { frontend::Quit(); }); }); } },
 		} };
 
 		void FocusMenu(std::optional<std::size_t> a_item)
@@ -463,7 +475,7 @@ namespace charselect
 			case Nav::kConfirm:
 				Sound("UIMenuOK");
 				if (focus) {
-					logger::info("SelectMenu: {}", kMenuItems[*focus].label);
+					logger::info("SelectMenu: {}", kMenuItems[*focus].id);
 					kMenuItems[*focus].action();
 				} else {
 					DoPlay();
@@ -773,7 +785,7 @@ namespace charselect
 			BuildPlates(a_ui, a_root, depth, plateSel);
 
 			auto panel = a_ui.Clip(a_root, "editPanel", depth++);
-			a_ui.Text(panel, "title", 1, x, vis.FromTop(26), w, 36, "LAYOUT", 26, kWhite, "left", true, 5.0);
+			a_ui.Text(panel, "title", 1, x, vis.FromTop(26), w, 36, Get(Str::kEditTitle), 26, kWhite, "left", true, 5.0);
 			a_ui.Shadow(panel);
 			auto rules = a_ui.Clip(a_root, "editRules", depth++);
 			a_ui.Rule(rules, cx, vis.FromTop(64), w, 50.0);
@@ -815,7 +827,7 @@ namespace charselect
 			if (target && !camera) {
 				y += 6;
 				int        textDepth = 60;
-				const auto picker = [&](const std::string& a_id, const char* a_label, const std::string& a_value, lobby::EditField a_field) {
+				const auto picker = [&](const std::string& a_id, const std::string& a_label, const std::string& a_value, lobby::EditField a_field) {
 					constexpr float kArrow = 24.0f;
 					const float     vx = x + 78.0f;
 					a_ui.Text(panel, a_id + "L", textDepth++, x, y + 5, 76, 18, a_label, 10, kDim, "left", true, 1.5);
@@ -824,9 +836,9 @@ namespace charselect
 					AddButton(a_ui, a_root, depth, a_id + "_next", ">", x + w - kArrow, y, kArrow, kArrow, [a_field]() { EditCycle(a_field, 1); });
 					y += 28;
 				};
-				picker("rest", "POSE", target->rest, lobby::EditField::kRest);
-				picker("select", "SELECTED", target->select, lobby::EditField::kSelect);
-				picker("seat", "SEAT", target->seat, lobby::EditField::kSeat);
+				picker("rest", Get(Str::kEditPose), target->rest, lobby::EditField::kRest);
+				picker("select", Get(Str::kEditSelected), target->select, lobby::EditField::kSelect);
+				picker("seat", Get(Str::kEditSeat), target->seat, lobby::EditField::kSeat);
 				if (!target->poseNote.empty()) {
 					a_ui.Text(panel, "poseNote", textDepth++, x, y, w, 20, target->poseNote, 11, kDim, "left");
 					y += 16;
@@ -846,8 +858,8 @@ namespace charselect
 				// Centre of the pad: the step size; click to change it.
 				const bool hover = g_view.hover == "step";
 				auto       clip = a_ui.Clip(a_root, "stepBox", depth++);
-				a_ui.Text(clip, "a", 1, padX - 24, padY - 15, 48, 16, "STEP", 9, kDim, "center", true, 1.0);
-				a_ui.Text(clip, "b", 2, padX - 30, padY - 1, 60, 18, step.name, 11, hover ? kWhite : kText, "center", true, 0.5);
+				a_ui.Text(clip, "a", 1, padX - 24, padY - 15, 48, 16, Get(Str::kEditStep), 9, kDim, "center", true, 1.0);
+				a_ui.Text(clip, "b", 2, padX - 30, padY - 1, 60, 18, Get(step.name), 11, hover ? kWhite : kText, "center", true, 0.5);
 				g_view.hits.push_back({ padX - 21, padY - 21, 42, 42, "step", []() {
 					g_view.step = (g_view.step + 1) % kSteps.size();
 					g_view.needsBuild = true;
@@ -857,21 +869,21 @@ namespace charselect
 			// Turn / raise / tilt, beside the pad.
 			const float bx = x + 160, bw = 66, bh = 26;
 			float       by = padY - gap - 13;
-			AddButton(a_ui, a_root, depth, "turnl", "TURN L", bx, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kTurnLeft); }, movable);
-			AddButton(a_ui, a_root, depth, "turnr", "TURN R", bx + bw + 6, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kTurnRight); }, movable);
+			AddButton(a_ui, a_root, depth, "turnl", Get(Str::kTurnLeft), bx, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kTurnLeft); }, movable);
+			AddButton(a_ui, a_root, depth, "turnr", Get(Str::kTurnRight), bx + bw + 6, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kTurnRight); }, movable);
 			by += bh + 8;
-			AddButton(a_ui, a_root, depth, "raise", "RAISE", bx, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kRaise); }, movable);
-			AddButton(a_ui, a_root, depth, "lower", "LOWER", bx + bw + 6, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kLower); }, movable);
+			AddButton(a_ui, a_root, depth, "raise", Get(Str::kRaise), bx, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kRaise); }, movable);
+			AddButton(a_ui, a_root, depth, "lower", Get(Str::kLower), bx + bw + 6, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kLower); }, movable);
 			by += bh + 8;
-			AddButton(a_ui, a_root, depth, "tiltu", "TILT UP", bx, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kTiltUp); }, camera);
-			AddButton(a_ui, a_root, depth, "tiltd", "TILT DN", bx + bw + 6, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kTiltDown); }, camera);
+			AddButton(a_ui, a_root, depth, "tiltu", Get(Str::kTiltUp), bx, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kTiltUp); }, camera);
+			AddButton(a_ui, a_root, depth, "tiltd", Get(Str::kTiltDown), bx + bw + 6, by, bw, bh, []() { HandleEditKey(SelectMenu::EditKey::kTiltDown); }, camera);
 
 			// Save / cancel / reset.
 			float ay = padY + gap + 56;
-			AddButton(a_ui, a_root, depth, "save", "SAVE & CLOSE", x, ay, w, 30, []() { EditSaveClose(); }, true, true);
+			AddButton(a_ui, a_root, depth, "save", Get(Str::kSaveClose), x, ay, w, 30, []() { EditSaveClose(); }, true, true);
 			ay += 38;
-			AddButton(a_ui, a_root, depth, "cancel", "CANCEL", x, ay, (w - 8) / 2, 28, []() { EditCancel(); });
-			AddButton(a_ui, a_root, depth, "reset", g_view.resetArmed ? "CLICK AGAIN" : "RESET TO DEFAULT", x + (w + 8) / 2, ay, (w - 8) / 2, 28, []() {
+			AddButton(a_ui, a_root, depth, "cancel", Get(Str::kCancel), x, ay, (w - 8) / 2, 28, []() { EditCancel(); });
+			AddButton(a_ui, a_root, depth, "reset", Get(g_view.resetArmed ? Str::kResetConfirm : Str::kReset), x + (w + 8) / 2, ay, (w - 8) / 2, 28, []() {
 				if (g_view.resetArmed) {
 					g_view.resetArmed = false;
 					QueueTask([]() { lobby::EditResetCell(); });
@@ -884,12 +896,14 @@ namespace charselect
 			// Keys, bottom-left (the panel takes the right).
 			const float left = vis.FromLeft(52);
 			if (g_view.gamepad) {
-				BuildLegend(a_ui, a_root, "editLegend", depth++, left, vis.FromBottom(688), { { { "dpad" }, "Move" }, { { "pad:A" }, "Save" }, { { "pad:B" }, "Cancel" } });
+				BuildLegend(a_ui, a_root, "editLegend", depth++, left, vis.FromBottom(688), { { { "dpad" }, Get(Str::kLegendMove) }, { { "pad:A" }, Get(Str::kLegendSave) }, { { "pad:B" }, Get(Str::kLegendCancel) } });
 			} else {
 				BuildLegend(a_ui, a_root, "editLegend1", depth++, left, vis.FromBottom(662),
-					{ { { "W", "A", "S", "D" }, "Move" }, { { "Q", "E" }, "Turn" }, { { "R", "F" }, "Raise / lower" }, { { "T", "G" }, "Tilt" } });
+					{ { { "W", "A", "S", "D" }, Get(Str::kLegendMove) }, { { "Q", "E" }, Get(Str::kLegendTurn) }, { { "R", "F" }, Get(Str::kLegendRaiseLower) },
+						{ { "T", "G" }, Get(Str::kLegendTilt) } });
 				BuildLegend(a_ui, a_root, "editLegend2", depth++, left, vis.FromBottom(688),
-					{ { { "Tab" }, "Next" }, { { "1-9" }, "Character" }, { { "0" }, "Camera" }, { { "Enter" }, "Save" }, { { "Esc" }, "Cancel" } });
+					{ { { Get(Str::kKeyTab) }, Get(Str::kLegendNext) }, { { "1-9" }, Get(Str::kLegendCharacter) }, { { "0" }, Get(Str::kLegendCamera) },
+						{ { Get(Str::kKeyEnter) }, Get(Str::kLegendSave) }, { { Get(Str::kKeyEsc) }, Get(Str::kLegendCancel) } });
 			}
 		}
 
@@ -912,7 +926,7 @@ namespace charselect
 			float y = vis.FromBottom(582);
 			for (std::size_t i = 0; i < kMenuItems.size(); ++i) {
 				const auto& item = kMenuItems[i];
-				AddLink(a_ui, a_root, depth, item.id, item.label, vis.right - 52.0f - 220.0f, y, 220, 14, "right", item.action, g_view.menuFocus == i);
+				AddLink(a_ui, a_root, depth, item.id, Get(item.label), vis.right - 52.0f - 220.0f, y, 220, 14, "right", item.action, g_view.menuFocus == i);
 				y += 26;
 			}
 
@@ -926,14 +940,14 @@ namespace charselect
 				a_ui.Rule(hero, cx, vis.FromBottom(594), 460, 55.0);
 				a_ui.Shadow(hero);
 				a_ui.Text(hero, "info", 2, cx - 320, vis.FromBottom(600), 640, 22,
-					std::format("Level {} {}{}{}{}{}", sl.level, sl.race, kDot, sl.location, kDot, charselect::ui::FriendlyDate(sl.lastPlayed)), 13, kText, "center");
+					Get(Str::kLevelRace, { std::to_string(sl.level), sl.race }) + kDot + sl.location + kDot + charselect::ui::FriendlyDate(sl.lastPlayed), 13,
+					kText, "center");
 				if (sl.placeholder) {
 					// Over the scene, above the name: on a soft dark band, as a
 					// bright background (the Bannered Mare's hearth) washed it out.
 					auto note = a_ui.Clip(a_root, "note", depth++);
 					a_ui.Gradient(note, cx - 280, vis.FromBottom(516), 560, 28, kBlack, { { 0.0, 0.0 }, { 70.0, 60.0 }, { 70.0, 195.0 }, { 0.0, 255.0 } }, false);
-					a_ui.Text(note, "text", 1, cx - 320, vis.FromBottom(519), 640, 22, "Appearance not saved yet. Load this character once to update it.", 13, kText,
-						"center");
+					a_ui.Text(note, "text", 1, cx - 320, vis.FromBottom(519), 640, 22, Get(Str::kAppearanceNotSaved), 13, kText, "center");
 					a_ui.Shadow(note);
 				}
 
@@ -941,7 +955,7 @@ namespace charselect
 				auto        play = a_ui.Clip(a_root, "play", depth++);
 				const float py = vis.FromBottom(630);
 				const float ruleW = hover ? 110.0f : 80.0f;
-				a_ui.Text(play, "label", 1, cx - 150, py, 300, 36, sl.ready || sl.placeholder || sl.failed ? "ENTER" : "LOADING", 24, hover ? kWhite : kText,
+				a_ui.Text(play, "label", 1, cx - 150, py, 300, 36, Get(sl.ready || sl.placeholder || sl.failed ? Str::kEnter : Str::kLoading), 24, hover ? kWhite : kText,
 					"center", true, 6.0);
 				a_ui.Rule(play, cx - 70 - ruleW / 2.0f, py + 18, ruleW, hover ? 90.0 : 45.0);
 				a_ui.Rule(play, cx + 70 + ruleW / 2.0f, py + 18, ruleW, hover ? 90.0 : 45.0);
@@ -951,12 +965,16 @@ namespace charselect
 
 			std::vector<LegendItem> legend;
 			if (g_view.gamepad) {
-				legend = g_view.menuFocus ? std::vector<LegendItem>{ { { "dpad" }, "Choose" }, { { "pad:A" }, "Select" }, { { "pad:B" }, "Back" } } :
-				                            std::vector<LegendItem>{ { { "dpad" }, "Choose" }, { { "pad:A" }, "Enter" }, { { "pad:X" }, "Load" } };
+				legend = g_view.menuFocus ?
+				             std::vector<LegendItem>{ { { "dpad" }, Get(Str::kLegendChoose) }, { { "pad:A" }, Get(Str::kLegendSelect) },
+								 { { "pad:B" }, Get(Str::kLegendBack) } } :
+				             std::vector<LegendItem>{ { { "dpad" }, Get(Str::kLegendChoose) }, { { "pad:A" }, Get(Str::kLegendEnter) },
+								 { { "pad:X" }, Get(Str::kLegendLoad) } };
 			} else {
-				legend = g_view.menuFocus ? std::vector<LegendItem>{ { { "^", "v" }, "Choose" }, { { "Enter" }, "Select" } } :
-				                            std::vector<LegendItem>{ { { "<", ">" }, "Choose" }, { { "v" }, "Menu" }, { { "Enter" }, "Enter" },
-												{ { "S" }, "Load" }, { { "F8" }, "Layout" } };
+				legend = g_view.menuFocus ?
+				             std::vector<LegendItem>{ { { "^", "v" }, Get(Str::kLegendChoose) }, { { Get(Str::kKeyEnter) }, Get(Str::kLegendSelect) } } :
+				             std::vector<LegendItem>{ { { "<", ">" }, Get(Str::kLegendChoose) }, { { "v" }, Get(Str::kLegendMenu) },
+								 { { Get(Str::kKeyEnter) }, Get(Str::kLegendEnter) }, { { "S" }, Get(Str::kLegendLoad) }, { { "F8" }, Get(Str::kLegendLayout) } };
 			}
 			BuildLegend(a_ui, a_root, "legend", depth++, vis.FromLeft(52), vis.FromBottom(688), legend);
 		}

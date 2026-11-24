@@ -11,6 +11,7 @@
 #include "ResetGuard.h"
 #include "SaveIndex.h"
 #include "Sidecar.h"
+#include "Translations.h"
 #include "Util.h"
 #include "core/Encoding.h"
 
@@ -129,6 +130,7 @@ namespace
 			break;
 		case M::kDataLoaded:
 			logger::info("SKSE message: {} - game data is loaded", MessageName(a_msg->type));
+			charselect::translations::Load();
 			charselect::SelectMenu::Register();
 			charselect::frontend::Init();
 			charselect::lobby::InstallMessageBoxFilter();

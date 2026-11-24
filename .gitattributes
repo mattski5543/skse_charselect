@@ -1,0 +1,3 @@
+# Translation files are UCS-2 LE with CRLF line ends, as the game reads them:
+# never convert them.
+dist-files/Interface/Translations/*.txt -text

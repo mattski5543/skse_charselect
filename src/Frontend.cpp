@@ -8,6 +8,7 @@
 #include "ResetGuard.h"
 #include "SelectMenu.h"
 #include "Util.h"
+#include "core/Strings.h"
 #include "core/Text.h"
 
 namespace charselect::frontend
@@ -33,7 +34,7 @@ namespace charselect::frontend
 		void WarnNoRaceMenu()
 		{
 			if (!std::exchange(g_warnedRaceMenu, true)) {
-				RE::DebugMessageBox("CharSelect needs RaceMenu, which isn't installed or didn't load. Showing the main menu instead.");
+				RE::DebugMessageBox(strings::Get(strings::Str::kNeedsRaceMenu).c_str());
 			}
 		}
 
@@ -147,6 +148,11 @@ namespace charselect::frontend
 			logger::warn("Frontend: the main menu has no Load callback (PopulateCharacterList); Load works as normal");
 		}
 
+		void NewGameFailed()
+		{
+			RE::DebugMessageBox(("CharSelect: " + strings::Get(strings::Str::kNewGameFailed)).c_str());
+		}
+
 		void PerformPending(Action a_action)
 		{
 			logger::info("Frontend: performing pending action {}", ActionName(a_action));
@@ -161,7 +167,7 @@ namespace charselect::frontend
 				auto menu = MainMenu();
 				if (!menu || !menu->fxDelegate || !menu->uiMovie) {
 					logger::error("Frontend: no main menu to start a new game from");
-					RE::DebugMessageBox("CharSelect: Could not start a new game. Use the main menu instead.");
+					NewGameFailed();
 					return;
 				}
 				if (InvokeMainMenuCallback(*menu, { "new" }, true)) {
@@ -170,7 +176,7 @@ namespace charselect::frontend
 				logger::warn("Frontend: the main menu has no NEW callback; starting the new game directly");
 				if (!InvokeMainMenuCallback(*menu, { "startnewgame" })) {
 					logger::error("Frontend: the main menu has no callback to start a new game");
-					RE::DebugMessageBox("CharSelect: Could not start a new game. Use the main menu instead.");
+					NewGameFailed();
 				}
 			});
 		}
@@ -181,7 +187,7 @@ namespace charselect::frontend
 	void OnSelectMenuUnavailable()
 	{
 		logger::error("Frontend: the select menu's movie didn't load; using the vanilla main menu this session");
-		OnLobbyFailure("Its menu file (Interface\\CharSelectMenu.swf) couldn't be loaded, so the main menu is shown instead. Reinstalling CharSelect should fix this.", false);
+		OnLobbyFailure(strings::Get(strings::Str::kMenuFileMissing), false);
 	}
 
 	namespace
@@ -255,7 +261,7 @@ namespace charselect::frontend
 				return;
 			}
 			SetVanillaVisible(false);
-			SelectMenu::ShowSplash("Loading");
+			SelectMenu::ShowSplash(strings::Get(strings::Str::kSplashLoading));
 			EnterWhenSplashUp(0);
 		}
 	}
@@ -293,7 +299,7 @@ namespace charselect::frontend
 		auto menu = MainMenu();
 		logger::debug("Frontend: covering the vanilla main menu as it opens (movie {})", menu && menu->uiMovie ? "hidden" : "not loaded yet");
 		SetVanillaVisibleNow(false);  // the menu event: already the UI thread
-		SelectMenu::ShowSplash("Loading");
+		SelectMenu::ShowSplash(strings::Get(strings::Str::kSplashLoading));
 	}
 
 	void OnMainMenuOpened()
@@ -352,10 +358,8 @@ namespace charselect::frontend
 				g_lobbyFailedThisVisit = true;
 				SelectMenu::Hide();
 				SetVanillaVisible(true);
-				const auto key = config::Get().lobbyHotkey == 0x41 ? std::string("F7") : std::string("the CharSelect hotkey (iLobbyHotkey)");
-				RE::DebugMessageBox(
-					std::format("CharSelect: That save couldn't be loaded, so the game returned to the main menu. Press {} for the character select.", key)
-						.c_str());
+				const auto key = config::Get().lobbyHotkey == 0x41 ? std::string("F7") : strings::Get(strings::Str::kHotkeyName);
+				RE::DebugMessageBox(("CharSelect: " + strings::Get(strings::Str::kSaveLoadFailed, { key })).c_str());
 				return;
 			}
 			StartLobby();
