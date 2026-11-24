@@ -41,6 +41,7 @@ namespace charselect::sidecar
 		auto& count = _failures[a_ticket.characterId];
 		if (++count > kMaxRetries) {
 			_failures.erase(a_ticket.characterId);
+			_gaveUp.insert(a_ticket.characterId);
 			return Outcome::kGiveUp;
 		}
 		return Outcome::kRetry;
@@ -50,6 +51,7 @@ namespace charselect::sidecar
 	{
 		if (IsCurrent(a_ticket)) {
 			_failures.erase(a_ticket.characterId);
+			_gaveUp.erase(a_ticket.characterId);
 		}
 	}
 

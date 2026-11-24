@@ -13,8 +13,8 @@ namespace charselect
 {
 	namespace
 	{
-		constexpr float kStageW = 1280.0f;
-		constexpr float kStageH = 720.0f;
+		constexpr float kStageW = charselect::ui::Frame::kStageW;
+		constexpr float kStageH = charselect::ui::Frame::kStageH;
 
 		// Skyrim's own menus: white for focus, greys otherwise, no colour.
 		constexpr double kWhite = 0xFFFFFF;
@@ -348,8 +348,13 @@ namespace charselect
 			}
 
 			// The whole visible area in stage coordinates: wider or taller than
-			// the 1280x720 stage when the screen's aspect differs (kShowAll).
-			[[nodiscard]] RE::GRectF Visible() const { return _movie->GetVisibleFrameRect(); }
+			// the 1280x720 stage when the screen's shape differs (kShowAll).
+			// Lay out against its edges, not the stage's.
+			[[nodiscard]] charselect::ui::Frame Visible() const
+			{
+				const auto vis = _movie->GetVisibleFrameRect();
+				return { vis.left, vis.top, vis.right, vis.bottom };
+			}
 
 		private:
 			static void MoveTo(RE::GFxValue& a_clip, float a_x, float a_y)
@@ -584,12 +589,6 @@ namespace charselect
 			a_ui.Gradient(a_clip, a_x, a_y, a_w, a_h, kBlack, { { a_alphaFrom, 0.0 }, { a_alphaTo, 255.0 } }, true);
 		}
 
-		// Horizontal black fade (behind lists, like the vanilla load menu).
-		void SideFade(Ui& a_ui, RE::GFxValue& a_clip, float a_w, double a_alphaFrom, double a_alphaTo)
-		{
-			a_ui.Gradient(a_clip, 0, 0, a_w, kStageH, kBlack, { { a_alphaFrom, 0.0 }, { a_alphaTo, 255.0 } }, false);
-		}
-
 		// Between the parts of a character's info line.
 		constexpr const char* kDot = "   \xC2\xB7   ";  // spaced middle dot (UTF-8)
 
@@ -682,7 +681,7 @@ namespace charselect
 		void BuildSplash(Ui& a_ui, RE::GFxValue& a_root)
 		{
 			const auto vis = a_ui.Visible();
-			a_ui.Rect(a_root, vis.left, vis.top, vis.right - vis.left, vis.bottom - vis.top, kBlack, 100.0);
+			a_ui.Rect(a_root, vis.left, vis.top, vis.Width(), vis.Height(), kBlack, 100.0);
 			const float cx = vis.right - 56.0f;
 			const float cy = vis.bottom - 48.0f;
 			a_ui.Text(a_root, "status", 1, cx - 26.0f - 600.0f, cy - 10.0f, 600.0f, 22.0f, g_view.splashText, 13, kDim, "right", true, 1.5);
@@ -749,8 +748,10 @@ namespace charselect
 
 		void BuildEdit(Ui& a_ui, RE::GFxValue& a_root)
 		{
-			int         depth = 1;
-			const float x = 950, w = 296, cx = x + w / 2.0f;
+			int depth = 1;
+			// The panel keeps to the screen's right edge, its rows from the top.
+			const auto  vis = a_ui.Visible();
+			const float x = vis.FromRight(950), w = 296, cx = x + w / 2.0f;
 			const auto& targets = g_view.editTargets;
 			if (g_view.editTarget >= targets.size()) {
 				g_view.editTarget = 0;
@@ -761,8 +762,9 @@ namespace charselect
 
 			// Dark band behind the panel; clicks on it don't fall through to the scene.
 			auto shade = a_ui.Clip(a_root, "editShade", depth++);
-			a_ui.Gradient(shade, 850, 0, kStageW - 850, kStageH, kBlack, { { 0.0, 0.0 }, { 72.0, 90.0 }, { 84.0, 255.0 } }, false);
-			g_view.hits.push_back({ x - 14, 0, kStageW - x + 14, kStageH, "editPanel", []() {} });
+			const float bandX = vis.FromRight(850);
+			a_ui.Gradient(shade, bandX, vis.top, vis.right - bandX, vis.Height(), kBlack, { { 0.0, 0.0 }, { 72.0, 90.0 }, { 84.0, 255.0 } }, false);
+			g_view.hits.push_back({ x - 14, vis.top, vis.right - x + 14, vis.Height(), "editPanel", []() {} });
 
 			std::optional<std::size_t> plateSel;
 			if (g_view.editTarget > 0) {
@@ -771,14 +773,14 @@ namespace charselect
 			BuildPlates(a_ui, a_root, depth, plateSel);
 
 			auto panel = a_ui.Clip(a_root, "editPanel", depth++);
-			a_ui.Text(panel, "title", 1, x, 26, w, 36, "LAYOUT", 26, kWhite, "left", true, 5.0);
+			a_ui.Text(panel, "title", 1, x, vis.FromTop(26), w, 36, "LAYOUT", 26, kWhite, "left", true, 5.0);
 			a_ui.Shadow(panel);
 			auto rules = a_ui.Clip(a_root, "editRules", depth++);
-			a_ui.Rule(rules, cx, 64, w, 50.0);
+			a_ui.Rule(rules, cx, vis.FromTop(64), w, 50.0);
 
 			// What to move. Tighter rows for a long list, so the pose pickers still fit.
 			const float rowStep = targets.size() > 6 ? 21.0f : 26.0f;
-			float       y = 76;
+			float       y = vis.FromTop(76);
 			for (std::size_t i = 0; i < targets.size(); ++i) {
 				const auto& t = targets[i];
 				const auto  id = std::format("target{}", i);
@@ -832,7 +834,7 @@ namespace charselect
 			}
 
 			// Move pad: directions as seen from the camera.
-			const float padY = (std::max)(y + 70.0f, 360.0f);
+			const float padY = (std::max)(y + 70.0f, vis.FromTop(360));
 			const float padX = x + 70;
 			const float gap = 46;
 			const auto& step = kSteps[g_view.step];
@@ -880,13 +882,13 @@ namespace charselect
 			});
 
 			// Keys, bottom-left (the panel takes the right).
-			const float left = a_ui.Visible().left + 52.0f;
+			const float left = vis.FromLeft(52);
 			if (g_view.gamepad) {
-				BuildLegend(a_ui, a_root, "editLegend", depth++, left, 688.0f, { { { "dpad" }, "Move" }, { { "pad:A" }, "Save" }, { { "pad:B" }, "Cancel" } });
+				BuildLegend(a_ui, a_root, "editLegend", depth++, left, vis.FromBottom(688), { { { "dpad" }, "Move" }, { { "pad:A" }, "Save" }, { { "pad:B" }, "Cancel" } });
 			} else {
-				BuildLegend(a_ui, a_root, "editLegend1", depth++, left, 662.0f,
+				BuildLegend(a_ui, a_root, "editLegend1", depth++, left, vis.FromBottom(662),
 					{ { { "W", "A", "S", "D" }, "Move" }, { { "Q", "E" }, "Turn" }, { { "R", "F" }, "Raise / lower" }, { { "T", "G" }, "Tilt" } });
-				BuildLegend(a_ui, a_root, "editLegend2", depth++, left, 688.0f,
+				BuildLegend(a_ui, a_root, "editLegend2", depth++, left, vis.FromBottom(688),
 					{ { { "Tab" }, "Next" }, { { "1-9" }, "Character" }, { { "0" }, "Camera" }, { { "Enter" }, "Save" }, { { "Esc" }, "Cancel" } });
 			}
 		}
@@ -894,19 +896,20 @@ namespace charselect
 		void BuildSelect(Ui& a_ui, RE::GFxValue& a_root)
 		{
 			int depth = 1;
+			// Everything keeps to the screen's edges: the shading spans it, and
+			// the rest sits at the same distance from its bottom on any shape.
+			const auto vis = a_ui.Visible();
 
 			// Soft shading at the top and bottom so text reads over the scene.
 			auto shade = a_ui.Clip(a_root, "shade", depth++);
-			Fade(a_ui, shade, 0, 0, kStageW, 90, 60.0, 0.0);
-			a_ui.Gradient(shade, 0, 430, kStageW, 290, kBlack, { { 0.0, 0.0 }, { 55.0, 110.0 }, { 88.0, 255.0 } }, true);
+			Fade(a_ui, shade, vis.left, vis.top, vis.Width(), 90, 60.0, 0.0);
+			a_ui.Gradient(shade, vis.left, vis.FromBottom(430), vis.Width(), 290, kBlack, { { 0.0, 0.0 }, { 55.0, 110.0 }, { 88.0, 255.0 } }, true);
 
 			BuildPlates(a_ui, a_root, depth, g_view.selected);
 
 			// Main menu actions, bottom-right and right-aligned like Skyrim's own
-			// menus, as plain entries; the button legend goes bottom-left. Both
-			// keep to the screen's edges on wider screens.
-			const auto vis = a_ui.Visible();
-			float      y = 582;
+			// menus, as plain entries; the button legend goes bottom-left.
+			float y = vis.FromBottom(582);
 			for (std::size_t i = 0; i < kMenuItems.size(); ++i) {
 				const auto& item = kMenuItems[i];
 				AddLink(a_ui, a_root, depth, item.id, item.label, vis.right - 52.0f - 220.0f, y, 220, 14, "right", item.action, g_view.menuFocus == i);
@@ -916,27 +919,27 @@ namespace charselect
 			// The selected character, bottom centre: name, a rule, details, and ENTER.
 			if (g_view.selected < g_view.slots.size()) {
 				const auto& sl = g_view.slots[g_view.selected];
-				const float cx = kStageW / 2.0f;
+				const float cx = vis.CentreX();
 				const bool  hover = g_view.hover == "play";
 				auto        hero = a_ui.Clip(a_root, "selected", depth++);
-				a_ui.Text(hero, "name", 1, cx - 300, 548, 600, 44, sl.name, 32, kWhite, "center", true, 2.0);
-				a_ui.Rule(hero, cx, 594, 460, 55.0);
+				a_ui.Text(hero, "name", 1, cx - 300, vis.FromBottom(548), 600, 44, sl.name, 32, kWhite, "center", true, 2.0);
+				a_ui.Rule(hero, cx, vis.FromBottom(594), 460, 55.0);
 				a_ui.Shadow(hero);
-				a_ui.Text(hero, "info", 2, cx - 320, 600, 640, 22,
+				a_ui.Text(hero, "info", 2, cx - 320, vis.FromBottom(600), 640, 22,
 					std::format("Level {} {}{}{}{}{}", sl.level, sl.race, kDot, sl.location, kDot, charselect::ui::FriendlyDate(sl.lastPlayed)), 13, kText, "center");
 				if (sl.placeholder) {
 					// Over the scene, above the name: on a soft dark band, as a
 					// bright background (the Bannered Mare's hearth) washed it out.
 					auto note = a_ui.Clip(a_root, "note", depth++);
-					a_ui.Gradient(note, cx - 280, 516, 560, 28, kBlack, { { 0.0, 0.0 }, { 70.0, 60.0 }, { 70.0, 195.0 }, { 0.0, 255.0 } }, false);
-					a_ui.Text(note, "text", 1, cx - 320, 519, 640, 22, "Appearance not saved yet. Load this character once to update it.", 13, kText,
+					a_ui.Gradient(note, cx - 280, vis.FromBottom(516), 560, 28, kBlack, { { 0.0, 0.0 }, { 70.0, 60.0 }, { 70.0, 195.0 }, { 0.0, 255.0 } }, false);
+					a_ui.Text(note, "text", 1, cx - 320, vis.FromBottom(519), 640, 22, "Appearance not saved yet. Load this character once to update it.", 13, kText,
 						"center");
 					a_ui.Shadow(note);
 				}
 
 				// ENTER (loads their latest save): large spaced capitals between two fading rules; glows on hover.
 				auto        play = a_ui.Clip(a_root, "play", depth++);
-				const float py = 630;
+				const float py = vis.FromBottom(630);
 				const float ruleW = hover ? 110.0f : 80.0f;
 				a_ui.Text(play, "label", 1, cx - 150, py, 300, 36, sl.ready || sl.placeholder || sl.failed ? "ENTER" : "LOADING", 24, hover ? kWhite : kText,
 					"center", true, 6.0);
@@ -955,7 +958,7 @@ namespace charselect
 				                            std::vector<LegendItem>{ { { "<", ">" }, "Choose" }, { { "v" }, "Menu" }, { { "Enter" }, "Enter" },
 												{ { "S" }, "Load" }, { { "F8" }, "Layout" } };
 			}
-			BuildLegend(a_ui, a_root, "legend", depth++, vis.left + 52.0f, 688.0f, legend);
+			BuildLegend(a_ui, a_root, "legend", depth++, vis.FromLeft(52), vis.FromBottom(688), legend);
 		}
 
 		void Build(RE::GFxMovieView* a_movie)
@@ -1006,7 +1009,7 @@ namespace charselect
 				Ui         ui(a_movie);
 				const auto vis = ui.Visible();
 				fade = ui.Clip(stage, "fade", 20);
-				ui.Rect(fade, vis.left, vis.top, vis.right - vis.left, vis.bottom - vis.top, kBlack, 100.0);
+				ui.Rect(fade, vis.left, vis.top, vis.Width(), vis.Height(), kBlack, 100.0);
 			}
 			g_view.fade = (std::max)(0.0f, g_view.fade - a_interval);
 			// Ease out: quick at first, gentle at the end.
@@ -1034,7 +1037,7 @@ namespace charselect
 				Ui         ui(a_movie);
 				const auto vis = ui.Visible();
 				layer = ui.Clip(stage, "fadeOut", 21);
-				ui.Rect(layer, vis.left, vis.top, vis.right - vis.left, vis.bottom - vis.top, kBlack, 100.0);
+				ui.Rect(layer, vis.left, vis.top, vis.Width(), vis.Height(), kBlack, 100.0);
 			}
 			if (g_view.blackout) {
 				layer.SetMember("_alpha", RE::GFxValue(100.0));

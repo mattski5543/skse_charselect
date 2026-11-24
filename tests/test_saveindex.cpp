@@ -8,6 +8,8 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cstdlib>
+#include <format>
+#include <string>
 
 using namespace charselect;
 using Catch::Matchers::ContainsSubstring;
@@ -56,6 +58,23 @@ TEST_CASE("ParseSaveName reads the game's save names", "[saves]")
 	SECTION("an ID of zero is still an ID")
 	{
 		CHECK(ParseSaveName("Save1_00000000_x")->characterId == 0);
+	}
+}
+
+TEST_CASE("ParseSaveName reads when the save was made", "[saves]")
+{
+	CHECK(ParseSaveName("Save7_1A2B3C4D_1_5376656E_Tamriel_071559_20261013204815_66_1")->timestamp == 20261013204815ULL);
+	SECTION("a location with '_' in it")
+	{
+		CHECK(ParseSaveName("Save7_1A2B3C4D_1_5376656E_My_Mod_Cell_000004_20261017135626_1_1")->timestamp == 20261017135626ULL);
+	}
+	SECTION("names without a time keep 0")
+	{
+		CHECK(ParseSaveName("Save7_1A2B3C4D_x")->timestamp == 0);
+		CHECK(ParseSaveName("Save7_1A2B3C4D_20261013204815")->timestamp == 0);       // not in its place
+		CHECK(ParseSaveName("Save7_1A2B3C4D_1_A_B_2026101320481_66_1")->timestamp == 0);   // 13 digits
+		CHECK(ParseSaveName("Save7_1A2B3C4D_1_A_B_2026101320481x_66_1")->timestamp == 0);  // not digits
+		CHECK(ParseSaveName("Save7_1A2B3C4D__66_1")->timestamp == 0);
 	}
 }
 
@@ -354,6 +373,105 @@ TEST_CASE("ScanSaveDirectory copes with names the ANSI code page can't hold", "[
 	CHECK(text::PathUtf8(result.failures[0].path.filename()) == "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82.ess");
 }
 
+// ---- the newest save of each character ---------------------------------------
+
+namespace
+{
+	// A game-made name for a_id, saved on 2026-10-a_day at a_hour:00.
+	std::string GameName(std::string_view a_type, std::string_view a_id, int a_day, int a_hour = 12)
+	{
+		return std::format("{}_{}_0_5376656E_Whiterun_000100_202610{:02}{:02}0000_10_1", a_type, a_id, a_day, a_hour);
+	}
+}
+
+TEST_CASE("ScanLatestSaves picks each character's newest save by its name", "[saves]")
+{
+	test::TempDir dir;
+	WriteSave(dir, GameName("Save1", "AAAAAAAA", 1), test::FileTime(2026, 10, 1), "Sven", 10);
+	WriteSave(dir, GameName("Save3", "AAAAAAAA", 3), test::FileTime(2026, 10, 3), "Sven", 12);
+	WriteSave(dir, GameName("Autosave1", "AAAAAAAA", 2), test::FileTime(2026, 10, 2), "Sven", 11);
+	WriteSave(dir, GameName("Save2", "BBBBBBBB", 5), test::FileTime(2026, 10, 5), "Ingrid", 4);
+	WriteSave(dir, GameName("Save9", "CCCCCCCC", 1, 9), test::FileTime(2026, 10, 1, 9), "Gorm", 30);
+
+	const auto result = ScanLatestSaves(dir.Path(), 5);
+	CHECK(result.filesSeen == 5);
+	CHECK(result.charactersSeen == 3);
+	CHECK(result.failures.empty());
+	REQUIRE(result.characters.size() == 3);
+	CHECK(result.characters[0].characterId == 0xBBBBBBBB);
+	CHECK(result.characters[1].characterId == 0xAAAAAAAA);
+	CHECK(result.characters[2].characterId == 0xCCCCCCCC);
+
+	const auto& sven = result.characters[1];
+	REQUIRE(sven.saves.size() == 1);
+	CHECK(sven.Latest().stem == GameName("Save3", "AAAAAAAA", 3));
+	CHECK(sven.Latest().header.playerLevel == 12);
+}
+
+TEST_CASE("ScanLatestSaves only reads the saves it shows", "[saves]")
+{
+	test::TempDir dir;
+	WriteSave(dir, GameName("Save1", "AAAAAAAA", 3), test::FileTime(2026, 10, 3));
+	WriteSave(dir, GameName("Save1", "BBBBBBBB", 2), test::FileTime(2026, 10, 2));
+	// Older saves are never opened, so these broken ones don't show up.
+	test::WriteText(dir / (GameName("Save0", "AAAAAAAA", 1) + ".ess"), "corrupt");
+	test::WriteText(dir / (GameName("Save0", "CCCCCCCC", 1) + ".ess"), "corrupt");
+
+	SECTION("a limit")
+	{
+		const auto result = ScanLatestSaves(dir.Path(), 1);
+		CHECK(result.charactersSeen == 3);
+		REQUIRE(result.characters.size() == 1);
+		CHECK(result.characters[0].characterId == 0xAAAAAAAA);
+		CHECK(result.failures.empty());
+	}
+	SECTION("room for everyone")
+	{
+		const auto result = ScanLatestSaves(dir.Path(), 5);
+		CHECK(result.characters.size() == 2);
+		CHECK(result.failures.size() == 1);  // C's only save
+	}
+}
+
+TEST_CASE("ScanLatestSaves falls back past a save it can't read", "[saves]")
+{
+	test::TempDir dir;
+	test::WriteText(dir / (GameName("Save2", "AAAAAAAA", 5) + ".ess"), "corrupt");
+	WriteSave(dir, GameName("Save1", "AAAAAAAA", 4), test::FileTime(2026, 10, 4), "Sven", 7);
+	WriteSave(dir, GameName("Save1", "BBBBBBBB", 3), test::FileTime(2026, 10, 3), "Ingrid");
+
+	const auto result = ScanLatestSaves(dir.Path(), 5);
+	REQUIRE(result.characters.size() == 2);
+	CHECK(result.characters[0].characterId == 0xAAAAAAAA);
+	CHECK(result.characters[0].Latest().header.playerLevel == 7);
+	REQUIRE(result.failures.size() == 1);
+	CHECK_THAT(result.failures[0].reason, ContainsSubstring("bad magic"));
+}
+
+TEST_CASE("ScanLatestSaves skips what isn't a game save", "[saves]")
+{
+	test::TempDir dir;
+	WriteSave(dir, GameName("Save1", "AAAAAAAA", 1), test::FileTime(2026, 10, 1));
+	test::WriteText(dir / (GameName("Save1", "AAAAAAAA", 1) + ".skse"), "co-save");
+	WriteSave(dir, "MyConsoleSave", test::FileTime(2026, 10, 2));
+
+	const auto result = ScanLatestSaves(dir.Path(), 5);
+	CHECK(result.filesSeen == 2);
+	CHECK(result.charactersSeen == 1);
+	REQUIRE(result.characters.size() == 1);
+	REQUIRE(result.failures.size() == 1);
+	CHECK_THAT(result.failures[0].reason, ContainsSubstring("custom save name"));
+}
+
+TEST_CASE("ScanLatestSaves reports a missing folder", "[saves]")
+{
+	test::TempDir dir;
+	const auto    result = ScanLatestSaves(dir / "missing", 5);
+	CHECK(result.characters.empty());
+	REQUIRE(result.failures.size() == 1);
+	CHECK_THAT(result.failures[0].reason, ContainsSubstring("directory iteration failed"));
+}
+
 // ---- formatting -------------------------------------------------------------
 
 TEST_CASE("FormatCharacterId is 8 upper-case hex digits", "[saves]")
@@ -401,6 +519,21 @@ TEST_CASE("Real saves folder parses cleanly", "[saves][real]")
 			CHECK(s.header.version >= 9);
 			CHECK_FALSE(s.header.playerName.empty());
 			CHECK(s.header.fileTime > 0);
+			// The lobby picks saves by the name's time: it must be the header's,
+			// give or take the second between the game making the two.
+			const auto t = s.name.timestamp;
+			const auto named = test::FileTime(static_cast<int>(t / 10000000000), static_cast<unsigned>(t / 100000000 % 100),
+				static_cast<unsigned>(t / 1000000 % 100), static_cast<int>(t / 10000 % 100), static_cast<int>(t / 100 % 100), static_cast<int>(t % 100));
+			INFO(s.stem);
+			CHECK(std::abs(FileTimeToUnixSeconds(named) - FileTimeToUnixSeconds(s.header.fileTime)) <= 1);
 		}
+	}
+
+	// And picking by name finds the same newest saves as reading them all.
+	const auto latest = ScanLatestSaves(folder, result.characters.size());
+	REQUIRE(latest.characters.size() == result.characters.size());
+	for (std::size_t i = 0; i < latest.characters.size(); ++i) {
+		CHECK(latest.characters[i].characterId == result.characters[i].characterId);
+		CHECK(latest.characters[i].Latest().stem == result.characters[i].Latest().stem);
 	}
 }

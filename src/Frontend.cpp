@@ -277,9 +277,9 @@ namespace charselect::frontend
 	{
 		lobby::SetFailureHandler(OnLobbyFailure);
 		lobby::SetReadyHandler(OnLobbyReady);
-		g_raceMenu = REX::W32::GetModuleHandleW(L"skee64.dll") != nullptr;
+		g_raceMenu = RaceMenuLoaded();
 		if (!g_raceMenu) {
-			logger::warn("Frontend: RaceMenu (skee64.dll) isn't loaded; the lobby is off");
+			logger::warn("Frontend: RaceMenu (skee64.dll) isn't loaded; the lobby is off, and characters' looks aren't recorded");
 		}
 	}
 

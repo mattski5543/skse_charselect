@@ -1,10 +1,44 @@
-// Tests for the select screen helpers: dates, left and right, key repeat.
+// Tests for the select screen helpers: screen edges, dates, left and right,
+// key repeat.
 
 #include "core/UiRules.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 using namespace charselect::ui;
+
+TEST_CASE("The select screen keeps to the screen's edges", "[ui]")
+{
+	SECTION("16:9: the stage is the screen")
+	{
+		const Frame f;
+		CHECK(f.FromLeft(52) == 52);
+		CHECK(f.FromTop(26) == 26);
+		CHECK(f.FromRight(950) == 950);
+		CHECK(f.FromBottom(688) == 688);
+		CHECK(f.CentreX() == 640);
+		CHECK(f.Width() == 1280);
+		CHECK(f.Height() == 720);
+	}
+	SECTION("16:10: taller, 40 more above and below the stage")
+	{
+		const Frame f{ 0, -40, 1280, 760 };
+		CHECK(f.FromTop(26) == -14);
+		CHECK(f.FromBottom(688) == 728);
+		CHECK(f.FromRight(950) == 950);
+		CHECK(f.CentreX() == 640);
+		CHECK(f.Height() == 800);
+	}
+	SECTION("21:9: wider, more at the sides")
+	{
+		const Frame f{ -213, 0, 1493, 720 };
+		CHECK(f.FromLeft(52) == -161);
+		CHECK(f.FromRight(950) == 1163);
+		CHECK(f.FromBottom(688) == 688);
+		CHECK(f.CentreX() == 640);
+		CHECK(f.Width() == 1706);
+	}
+}
 
 TEST_CASE("FriendlyDate", "[ui]")
 {

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace charselect::sidecar
@@ -54,6 +55,11 @@ namespace charselect::sidecar
 		Outcome Failed(const Ticket& a_ticket);
 		// The ticket's tint export worked: no more retries for it.
 		void Succeeded(const Ticket& a_ticket);
+		// a_characterId's tint export gave up this session (until one works).
+		// Such a tint is no reason to export on every save: some faces can't
+		// be exported at all (not FaceGen, no face geometry), so it's only
+		// tried again on the normal schedule.
+		[[nodiscard]] bool GaveUp(std::uint32_t a_characterId) const { return _gaveUp.contains(a_characterId); }
 
 		// Retries that may run now: only the current character's, current epoch.
 		[[nodiscard]] std::vector<Ticket> Pending() const;
@@ -64,5 +70,6 @@ namespace charselect::sidecar
 		std::optional<std::uint32_t>           _current;
 		std::uint32_t                          _epoch{ 0 };
 		std::unordered_map<std::uint32_t, int> _failures;  // this epoch only
+		std::unordered_set<std::uint32_t>      _gaveUp;    // this session
 	};
 }

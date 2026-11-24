@@ -1,4 +1,5 @@
-// Tests that an appearance export only ever saves the character being played.
+// Tests that an appearance export only ever saves the character being played,
+// and how failed tint exports are retried.
 
 #include "core/ExportTracker.h"
 
@@ -128,5 +129,44 @@ TEST_CASE("Success clears the retries", "[exports]")
 		REQUIRE(t.Failed(fresh) == Outcome::kRetry);
 		t.Succeeded(stale);
 		CHECK(t.HasPending());
+	}
+}
+
+TEST_CASE("A tint that gave up is remembered for the session", "[exports]")
+{
+	ExportTracker t;
+	t.OnSave(kA);
+	auto ticket = *t.Begin(kA);
+	CHECK_FALSE(t.GaveUp(kA));
+	for (int i = 0; i < ExportTracker::kMaxRetries; ++i) {
+		REQUIRE(t.Failed(ticket) == Outcome::kRetry);
+		CHECK_FALSE(t.GaveUp(kA));
+	}
+	REQUIRE(t.Failed(ticket) == Outcome::kGiveUp);
+	CHECK(t.GaveUp(kA));
+	CHECK_FALSE(t.GaveUp(kB));
+
+	SECTION("through loads, other characters and the main menu")
+	{
+		t.OnLoad(kB);
+		t.Forget();
+		t.OnLoad(kA);
+		CHECK(t.GaveUp(kA));
+	}
+	SECTION("until an export works")
+	{
+		t.OnLoad(kA);
+		ticket = *t.Begin(kA);
+		t.Succeeded(ticket);
+		CHECK_FALSE(t.GaveUp(kA));
+	}
+	SECTION("giving up again after a later try")
+	{
+		ticket = *t.Begin(kA);
+		for (int i = 0; i < ExportTracker::kMaxRetries; ++i) {
+			REQUIRE(t.Failed(ticket) == Outcome::kRetry);
+		}
+		CHECK(t.Failed(ticket) == Outcome::kGiveUp);
+		CHECK(t.GaveUp(kA));
 	}
 }

@@ -35,6 +35,7 @@ TEST_CASE("BytesPerPixel knows the tint formats", "[dds]")
 
 TEST_CASE("An RGBA tint is written with a classic header and without row padding", "[dds]")
 {
+	std::string error;
 	test::TempDir dir;
 	const auto    path = dir / "t.dds";
 	// 2x2 pixels in rows padded to 16 bytes, as the GPU maps them.
@@ -42,7 +43,7 @@ TEST_CASE("An RGBA tint is written with a classic header and without row padding
 		1, 2, 3, 4, 5, 6, 7, 8, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE,
 		9, 10, 11, 12, 13, 14, 15, 16, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE, 0xEE
 	};
-	REQUIRE(dds::Write(path, 2, 2, dds::kR8G8B8A8_UNORM, data.data(), 16));
+	REQUIRE(dds::Write(path, 2, 2, dds::kR8G8B8A8_UNORM, data.data(), 16, error));
 	CHECK_FALSE(std::filesystem::exists(dir / "t.dds.tmp"));
 
 	const auto bytes = test::ReadBytes(path);
@@ -68,9 +69,10 @@ TEST_CASE("An RGBA tint is written with a classic header and without row padding
 
 TEST_CASE("A BGRA tint swaps the red and blue masks", "[dds]")
 {
+	std::string error;
 	test::TempDir                   dir;
 	const std::vector<std::uint8_t> data(4, 0x7F);
-	REQUIRE(dds::Write(dir / "t.dds", 1, 1, dds::kB8G8R8A8_UNORM, data.data(), 4));
+	REQUIRE(dds::Write(dir / "t.dds", 1, 1, dds::kB8G8R8A8_UNORM, data.data(), 4, error));
 	const auto bytes = test::ReadBytes(dir / "t.dds");
 	CHECK(U32(bytes, kRMask) == 0x00FF0000);
 	CHECK(U32(bytes, kBMask) == 0x000000FF);
@@ -79,12 +81,13 @@ TEST_CASE("A BGRA tint swaps the red and blue masks", "[dds]")
 
 TEST_CASE("Other formats get the DX10 header", "[dds]")
 {
+	std::string error;
 	test::TempDir dir;
 	for (const auto format : { dds::kR16G16B16A16_FLOAT, dds::kR8G8B8A8_UNORM_SRGB, dds::kR10G10B10A2_UNORM, dds::kB8G8R8A8_UNORM_SRGB }) {
 		INFO("format " << format);
 		const auto                      bpp = dds::BytesPerPixel(format);
 		const std::vector<std::uint8_t> data(3 * 2 * bpp, 0x11);
-		REQUIRE(dds::Write(dir / "t.dds", 3, 2, format, data.data(), 3 * bpp));
+		REQUIRE(dds::Write(dir / "t.dds", 3, 2, format, data.data(), 3 * bpp, error));
 		const auto bytes = test::ReadBytes(dir / "t.dds");
 		REQUIRE(bytes.size() == 128 + 20 + 3 * 2 * bpp);
 		CHECK(U32(bytes, kPfFlags) == 0x4);  // FOURCC
@@ -98,11 +101,12 @@ TEST_CASE("Other formats get the DX10 header", "[dds]")
 
 TEST_CASE("Write replaces an existing file", "[dds]")
 {
+	std::string error;
 	test::TempDir dir;
 	const auto    path = dir / "t.dds";
 	test::WriteText(path, std::string(10000, 'x'));
 	const std::vector<std::uint8_t> data(4, 0);
-	REQUIRE(dds::Write(path, 1, 1, dds::kR8G8B8A8_UNORM, data.data(), 4));
+	REQUIRE(dds::Write(path, 1, 1, dds::kR8G8B8A8_UNORM, data.data(), 4, error));
 	CHECK(std::filesystem::file_size(path) == 132);
 }
 
@@ -110,20 +114,38 @@ TEST_CASE("Write refuses what it can't write correctly", "[dds]")
 {
 	test::TempDir                   dir;
 	const std::vector<std::uint8_t> data(64, 0);
-	CHECK_FALSE(dds::Write(dir / "a.dds", 2, 2, 98, data.data(), 8));                     // compressed format
-	CHECK_FALSE(dds::Write(dir / "b.dds", 2, 2, dds::kR8G8B8A8_UNORM, nullptr, 8));       // no pixels
-	CHECK_FALSE(dds::Write(dir / "c.dds", 4, 2, dds::kR8G8B8A8_UNORM, data.data(), 8));   // rows shorter than 4 pixels
+	std::string                     error;
+	CHECK_FALSE(dds::Write(dir / "a.dds", 2, 2, 98, data.data(), 8, error));
+	CHECK(error == "format 98 isn't one this writes");  // compressed
+	CHECK_FALSE(dds::Write(dir / "b.dds", 2, 2, dds::kR8G8B8A8_UNORM, nullptr, 8, error));
+	CHECK(error == "no pixels");
+	CHECK_FALSE(dds::Write(dir / "c.dds", 4, 2, dds::kR8G8B8A8_UNORM, data.data(), 8, error));
+	CHECK(error == "rows of 8 bytes are shorter than 4 pixels");
 	for (const auto* name : { "a.dds", "b.dds", "c.dds" }) {
 		CHECK_FALSE(std::filesystem::exists(dir / name));
 	}
-	CHECK(dds::Write(dir / "new" / "d.dds", 1, 1, dds::kR8G8B8A8_UNORM, data.data(), 4));  // creates its folder
+	CHECK(dds::Write(dir / "new" / "d.dds", 1, 1, dds::kR8G8B8A8_UNORM, data.data(), 4, error));  // creates its folder
+}
+
+TEST_CASE("A file that can't be written says why", "[dds]")
+{
+	// A folder where the file should go: the rename over it fails.
+	test::TempDir                   dir;
+	const std::vector<std::uint8_t> data(4, 0);
+	std::filesystem::create_directories(dir / "t.dds" / "inside");
+	std::string error;
+	CHECK_FALSE(dds::Write(dir / "t.dds", 1, 1, dds::kR8G8B8A8_UNORM, data.data(), 4, error));
+	CHECK_FALSE(error.empty());
+	CHECK_FALSE(dds::WritePlaceholder(dir / "t.dds", 0x00C6B0A8, error));
+	CHECK_FALSE(error.empty());
 }
 
 TEST_CASE("The placeholder is a flat, opaque skin tone of a known size", "[dds]")
 {
+	std::string error;
 	test::TempDir dir;
 	const auto    path = dir / "p.dds";
-	REQUIRE(dds::WritePlaceholder(path, 0x00C6B0A8));  // no alpha given: forced opaque
+	REQUIRE(dds::WritePlaceholder(path, 0x00C6B0A8, error));  // no alpha given: forced opaque
 
 	const auto bytes = test::ReadBytes(path);
 	// Tint.cpp tells a real export from the placeholder by file size.
@@ -139,11 +161,12 @@ TEST_CASE("The placeholder is a flat, opaque skin tone of a known size", "[dds]"
 
 TEST_CASE("Any real tint export is bigger than the placeholder", "[dds]")
 {
+	std::string error;
 	// The smallest tint seen is 512x512; a 32x32 RGBA export would be the
 	// same size as the placeholder and be taken for one.
 	test::TempDir                   dir;
 	const std::vector<std::uint8_t> data(64 * 64 * 4, 0);
-	REQUIRE(dds::Write(dir / "t.dds", 64, 64, dds::kR8G8B8A8_UNORM, data.data(), 64 * 4));
+	REQUIRE(dds::Write(dir / "t.dds", 64, 64, dds::kR8G8B8A8_UNORM, data.data(), 64 * 4, error));
 	CHECK(std::filesystem::file_size(dir / "t.dds") > dds::kPlaceholderBytes);
 }
 

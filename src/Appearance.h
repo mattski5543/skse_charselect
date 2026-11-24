@@ -2,8 +2,9 @@
 
 // A character's look at each step between their real game and the select
 // screen, written to the debug log (bDebugLog) so a report shows where it
-// stops matching, and the saved look's head parts for the lobby to check
-// RaceMenu's work against. Reads; never changes anything.
+// stops matching, and the saved look's head parts, hair colour and face
+// details for the lobby to check RaceMenu's work against. Reads; never
+// changes anything.
 
 namespace charselect::appearance
 {
@@ -15,6 +16,17 @@ namespace charselect::appearance
 	// The hair colour in a character's saved look, as 0xRRGGBB; none if the
 	// look has none or can't be read.
 	std::optional<std::uint32_t> SavedHairColour(std::uint32_t a_characterId);
+
+	struct SavedTextureSet
+	{
+		RE::BGSTextureSet* form{ nullptr };
+		std::string        identifier;  // as the look stores it; empty if it has none
+		std::string        problem;     // why it wasn't found
+	};
+
+	// The face details texture set in a character's saved look, found by
+	// plugin name and ID in this load order.
+	SavedTextureSet SavedFaceDetails(std::uint32_t a_characterId);
 
 	// Why RaceMenu's preset loading would leave a_part off a_npc ("" if it
 	// applies it): not flagged for the record's sex, or the record's race

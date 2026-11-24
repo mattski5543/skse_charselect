@@ -12,6 +12,33 @@
 
 namespace charselect::ui
 {
+	// The select screen is laid out on a 1280x720 stage (16:9), shown whole
+	// and scaled to fit (Scaleform's "show all"). On a screen of another
+	// shape, more shows around the stage: at the sides on a wider screen
+	// (21:9, 32:9), above and below on a taller one (16:10, 4:3). A Frame is
+	// the visible area in stage coordinates, and places what's laid out for
+	// the stage against the screen's own edges.
+	struct Frame
+	{
+		static constexpr float kStageW = 1280.0f;
+		static constexpr float kStageH = 720.0f;
+
+		float left{ 0.0f };
+		float top{ 0.0f };
+		float right{ kStageW };
+		float bottom{ kStageH };
+
+		[[nodiscard]] float Width() const { return right - left; }
+		[[nodiscard]] float Height() const { return bottom - top; }
+		[[nodiscard]] float CentreX() const { return (left + right) / 2.0f; }
+
+		// A stage position, kept the same distance from the screen's edge.
+		[[nodiscard]] float FromLeft(float a_x) const { return left + a_x; }
+		[[nodiscard]] float FromTop(float a_y) const { return top + a_y; }
+		[[nodiscard]] float FromRight(float a_x) const { return right - (kStageW - a_x); }
+		[[nodiscard]] float FromBottom(float a_y) const { return bottom - (kStageH - a_y); }
+	};
+
 	// "2026-10-13 20:48:15" -> "13 Oct 2026"; anything else unchanged.
 	[[nodiscard]] std::string FriendlyDate(const std::string& a_when);
 

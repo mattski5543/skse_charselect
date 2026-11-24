@@ -93,7 +93,9 @@ namespace charselect::sidecar
 				logger::info("Sidecar: no tint texture for {}, but the player has changed since; not retrying", FormatCharacterId(id));
 				return;
 			case ExportTracker::Outcome::kGiveUp:
-				logger::warn("Sidecar: giving up on the tint export for {}; the lobby will use a flat skin tone", FormatCharacterId(id));
+				logger::warn("Sidecar: giving up on the tint export for {} for now (tried again on a save {} minutes later, or after RaceMenu); "
+							 "the lobby will use a flat skin tone",
+					FormatCharacterId(id), std::chrono::duration_cast<std::chrono::minutes>(kPresetExportInterval).count());
 				return;
 			case ExportTracker::Outcome::kRetry:
 				logger::info("Sidecar: no tint texture was exported for {} (attempt {}, camera was {} person)", FormatCharacterId(id),
@@ -213,8 +215,10 @@ namespace charselect::sidecar
 			std::scoped_lock lock(g_lock);
 			const auto now = std::chrono::steady_clock::now();
 			const auto it = g_lastExport.find(id);
+			// A missing tint counts as missing until its export gave up this
+			// session; then the normal schedule retries it.
 			std::error_code ec;
-			const bool      presetMissing = !std::filesystem::exists(paths::PresetPath(id), ec) || !tint::HasRealExport(id);
+			const bool      presetMissing = !std::filesystem::exists(paths::PresetPath(id), ec) || (!tint::HasRealExport(id) && !g_exports.GaveUp(id));
 			const auto last = it == g_lastExport.end() ? std::nullopt : std::optional(it->second);
 			if (NeedsPresetExport(presetMissing, last, now, g_raceMenuDirty)) {
 				logger::debug("Sidecar: preset export needed (missing={}, stale={}, raceMenuDirty={})", presetMissing,
@@ -360,7 +364,9 @@ namespace charselect::sidecar
 			const auto who = std::format("in game, {} '{}' on {}", FormatCharacterId(id), s.name, a_why);
 			appearance::LogRecord(who, npc);
 			appearance::Log3D(who, player);
-			if (ticket && ShouldExportPreset(id)) {
+			// Without RaceMenu there's no preset to save, and so no tint export
+			// either (the startup log says so once).
+			if (ticket && RaceMenuLoaded() && ShouldExportPreset(id)) {
 				ExportPreset(*ticket);
 			} else {
 				appearance::CheckPreset(who, id, npc);

@@ -180,6 +180,25 @@ namespace charselect::appearance
 		return colour->get<std::uint32_t>() & 0xFFFFFF;
 	}
 
+	SavedTextureSet SavedFaceDetails(std::uint32_t a_characterId)
+	{
+		SavedTextureSet out;
+		const auto      root = ReadPreset(a_characterId, "saved face details");
+		const auto      actor = root ? root->find("actor") : json::const_iterator{};
+		if (!root || actor == root->end() || !actor->is_object()) {
+			return out;
+		}
+		const auto texture = actor->find("headTexture");
+		if (texture == actor->end() || !texture->is_string() || texture->get<std::string>().empty()) {
+			return out;
+		}
+		out.identifier = texture->get<std::string>();
+		const auto resolved = Resolve(out.identifier);
+		out.form = resolved.form ? const_cast<RE::TESForm*>(resolved.form)->As<RE::BGSTextureSet>() : nullptr;
+		out.problem = out.form ? "" : resolved.form ? "not a texture set" : resolved.problem;
+		return out;
+	}
+
 	namespace
 	{
 		void LogRecordImpl(std::string_view a_who, const RE::TESNPC* a_npc)

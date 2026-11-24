@@ -41,6 +41,9 @@ namespace charselect
 		std::string   saveType;     // "Save", "Autosave", "Quicksave"
 		std::uint32_t slot{ 0 };     // the number after the type
 		std::uint32_t characterId{ 0 };
+		// When it was saved, as the digits YYYYMMDDhhmmss (local time, within
+		// a second of the header's); 0 if the name has none.
+		std::uint64_t timestamp{ 0 };
 	};
 
 	struct SaveFile
@@ -70,6 +73,7 @@ namespace charselect
 		std::vector<Character>   characters;  // most recently played first
 		std::vector<ScanFailure> failures;
 		std::size_t              filesSeen{ 0 };
+		std::size_t              charactersSeen{ 0 };  // with a game-named save
 		double                   elapsedMs{ 0.0 };
 	};
 
@@ -82,7 +86,14 @@ namespace charselect
 	// console "save foo" name), since those carry no character ID.
 	std::optional<SaveNameParts> ParseSaveName(std::string_view a_stem);
 
+	// Every save's header, grouped by character.
 	ScanResult ScanSaveDirectory(const std::filesystem::path& a_dir, unsigned a_codePage = text::kGameCodePage);
+
+	// The newest save of each of the a_max most recently played characters,
+	// picked by the times in the file names: only those saves' headers are
+	// read, so it stays quick with thousands of saves. Each character's saves
+	// hold just that one; an unreadable save is skipped for the one before it.
+	ScanResult ScanLatestSaves(const std::filesystem::path& a_dir, std::size_t a_max, unsigned a_codePage = text::kGameCodePage);
 
 	std::string FormatCharacterId(std::uint32_t a_id);           // "1A2B3C4D"
 	// The game stores local wall-clock time in the header FILETIME (it matches

@@ -185,19 +185,20 @@ namespace charselect::tint
 		manager->Unlock();
 		release();
 		staging->Release();
-		bool written = false;
-		if (!pixels.empty()) {
-			std::error_code ec;
-			std::filesystem::create_directories(Path(a_characterId).parent_path(), ec);
-			written = dds::Write(Path(a_characterId), desc.width, desc.height, static_cast<std::uint32_t>(desc.format), pixels.data(), rowPitch);
+		if (pixels.empty()) {
+			logger::warn("Tint: {}: could not read the tint mask back from the graphics card ({}x{}, format {})", id, desc.width, desc.height,
+				static_cast<int>(desc.format));
+			return false;
 		}
-		if (written) {
-			logger::info("Tint: {}: exported the face tint ({}x{}, format {}) to {}", id, desc.width, desc.height, static_cast<int>(desc.format),
-				paths::ForLog(Path(a_characterId)));
-		} else {
-			logger::warn("Tint: {}: could not read or write the tint mask", id);
+		const auto  path = Path(a_characterId);
+		std::string error;
+		if (!dds::Write(path, desc.width, desc.height, static_cast<std::uint32_t>(desc.format), pixels.data(), rowPitch, error)) {
+			logger::warn("Tint: {}: could not write the tint mask to {}: {}", id, paths::ForLog(path), error);
+			return false;
 		}
-		return written;
+		logger::info("Tint: {}: exported the face tint ({}x{}, format {}) to {}", id, desc.width, desc.height, static_cast<int>(desc.format),
+			paths::ForLog(path));
+		return true;
 	}
 
 	std::filesystem::path Path(std::uint32_t a_characterId)
@@ -220,10 +221,10 @@ namespace charselect::tint
 		if (std::filesystem::exists(path, ec)) {
 			return;
 		}
-		const auto argb = SkinTone(a_characterId);
-		std::filesystem::create_directories(path.parent_path(), ec);
-		if (!dds::WritePlaceholder(path, argb)) {
-			logger::error("Tint: cannot write placeholder {}", paths::ForLog(path));
+		const auto  argb = SkinTone(a_characterId);
+		std::string error;
+		if (!dds::WritePlaceholder(path, argb, error)) {
+			logger::error("Tint: cannot write placeholder {}: {}", paths::ForLog(path), error);
 			return;
 		}
 		logger::info("Tint: no RaceMenu tint export for {}; wrote a flat skin-tone placeholder #{:06X} at {}",

@@ -606,21 +606,21 @@ namespace charselect::lobby
 			if (!saveDir) {
 				return slots;
 			}
-			const auto scan = ScanSaveDirectory(*saveDir);
-			logger::info("Lobby: {} characters in {}", scan.characters.size(), paths::ForLog(*saveDir));
-
-			auto*      dh = RE::TESDataHandler::GetSingleton();
 			const auto max = config::Get().maxCharacters;
-			if (scan.characters.size() > max) {
+			const auto scan = ScanLatestSaves(*saveDir, max);
+			logger::info("Lobby: {} characters in {} ({} saves, {:.0f} ms)", scan.charactersSeen, paths::ForLog(*saveDir), scan.filesSeen,
+				scan.elapsedMs);
+			if (scan.charactersSeen > max) {
 				logger::info("Lobby: showing the {} most recently played (iMaxCharacters)", max);
 			}
+			for (const auto& failure : scan.failures) {
+				logger::debug("Lobby:   skipped {}: {}", text::PathUtf8(failure.path.filename()), failure.reason);
+			}
+
+			auto* dh = RE::TESDataHandler::GetSingleton();
 			for (const auto& character : scan.characters) {
 				const auto  id = FormatCharacterId(character.characterId);
 				const auto& latest = character.Latest();
-				if (slots.size() >= max) {
-					logger::debug("Lobby:   {} '{}' not shown", id, latest.header.playerName);
-					continue;
-				}
 
 				// Characters without a usable appearance still get a slot (no
 				// actor, still playable) instead of silently disappearing.
@@ -1256,6 +1256,29 @@ namespace charselect::lobby
 			logger::debug("Lobby: slot {} hair colour #{:06X} (record {:08X})", a_index + 1, *rgb, colour->GetFormID());
 		}
 
+		// The same goes for the face details texture set: RaceMenu leaves the
+		// lobby player's on every lobby character. With vanilla races that
+		// hardly shows, but races with their own heads (COR) looked deformed
+		// without theirs. The saved one goes on with the game's own
+		// TESNPC::SetFaceTexture, before the head is built.
+		void SetFaceDetails(std::size_t a_index, const Slot& a_slot)
+		{
+			auto* npc = a_slot.npc;
+			if (!npc) {
+				return;
+			}
+			const auto saved = appearance::SavedFaceDetails(a_slot.data.characterId);
+			if (saved.identifier.empty()) {
+				return;
+			}
+			if (!saved.form) {
+				logger::info("Lobby: slot {} saved face details {} not used: {}", a_index + 1, text::ToUtf8(saved.identifier), saved.problem);
+				return;
+			}
+			npc->SetFaceTexture(saved.form);
+			logger::debug("Lobby: slot {} face details {:08X}", a_index + 1, saved.form->GetFormID());
+		}
+
 		void OnPresetApplied(std::uint32_t a_generation, std::size_t a_index, bool a_ok)
 		{
 			if (a_generation != g_enterGeneration || g_state != State::kActive || a_index >= g_slots.size()) {
@@ -1277,6 +1300,7 @@ namespace charselect::lobby
 				appearance::LogRecord(std::format("slot {} '{}' after LoadCharacterEx", a_index + 1, slot.data.name), slot.npc);
 				AddMissingParts(a_index, slot);
 				SetHairColour(a_index, slot);
+				SetFaceDetails(a_index, slot);
 				appearance::CheckPreset(std::format("slot {} '{}' with missing parts added", a_index + 1, slot.data.name),
 					slot.data.characterId, slot.npc);
 			}

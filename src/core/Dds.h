@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <istream>
+#include <string>
 
 namespace charselect::dds
 {
@@ -27,15 +28,17 @@ namespace charselect::dds
 	// One mip level, rows a_rowPitch bytes apart in a_data (the GPU pads
 	// rows). A classic header for 8-bit RGBA/BGRA, the DX10 extension for
 	// anything else. Written to a temporary file renamed over a_path. False
-	// for a format BytesPerPixel doesn't know, or rows shorter than a pixel row.
+	// for a format BytesPerPixel doesn't know, rows shorter than a pixel row,
+	// or a file that can't be written, with why in a_error.
 	bool Write(const std::filesystem::path& a_path, std::uint32_t a_width, std::uint32_t a_height, std::uint32_t a_format,
-		const std::uint8_t* a_data, std::uint32_t a_rowPitch);
+		const std::uint8_t* a_data, std::uint32_t a_rowPitch, std::string& a_error);
 
 	// The flat skin-tone stand-in written when no real tint exists yet, so
 	// the face never renders pink: 32x32 BGRA of a_argb's colour, opaque.
+	// False if it can't be written, with why in a_error.
 	constexpr std::uint32_t      kPlaceholderSize = 32;
 	constexpr std::uintmax_t     kPlaceholderBytes = 128 + kPlaceholderSize * kPlaceholderSize * 4;
-	bool                         WritePlaceholder(const std::filesystem::path& a_path, std::uint32_t a_argb);
+	bool                         WritePlaceholder(const std::filesystem::path& a_path, std::uint32_t a_argb, std::string& a_error);
 
 	// The skin tone (ARGB) in a RaceMenu preset (.jslot): the tint layer
 	// with index 0 or a SkinTone texture. a_default if there's none; throws

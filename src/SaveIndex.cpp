@@ -1,5 +1,5 @@
-// Reads just the header of each save file, so characters can be listed
-// without loading anything. Also used by tools/savescan and the unit tests.
+// Reads just the header of save files, so characters can be listed without
+// loading anything. Also used by tools/savescan and the unit tests.
 
 #include "SaveIndex.h"
 
@@ -14,6 +14,7 @@
 #include <format>
 #include <fstream>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace charselect
 {
@@ -105,6 +106,78 @@ namespace charselect
 					   return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
 				   });
 		}
+
+		// After the ID: ..._<location>_<play time>_<YYYYMMDDhhmmss>_<level>_<sex>.
+		// Counted from the end, as a location can hold '_' itself.
+		std::uint64_t NameTimestamp(std::string_view a_afterId)
+		{
+			std::size_t end = a_afterId.size();
+			for (int field = 0; field < 2; ++field) {
+				end = a_afterId.rfind('_', end - 1);
+				if (end == std::string_view::npos || end == 0) {
+					return 0;
+				}
+			}
+			const auto start = a_afterId.rfind('_', end - 1);
+			if (start == std::string_view::npos) {
+				return 0;
+			}
+			const auto digits = a_afterId.substr(start + 1, end - start - 1);
+			std::uint64_t out = 0;
+			if (digits.size() != 14 || !std::ranges::all_of(digits, [](char c) { return c >= '0' && c <= '9'; })) {
+				return 0;
+			}
+			std::from_chars(digits.data(), digits.data() + digits.size(), out);
+			return out;
+		}
+
+		// Every .ess in a_dir with a game-made name, without opening them;
+		// the others go to a_result's failures.
+		std::vector<SaveFile> ListSaves(const std::filesystem::path& a_dir, ScanResult& a_result)
+		{
+			std::vector<SaveFile> saves;
+			std::error_code       ec;
+			for (std::filesystem::directory_iterator it(a_dir, ec), end; !ec && it != end; it.increment(ec)) {
+				const auto&     entry = *it;
+				std::error_code fileEc;
+				if (!entry.is_regular_file(fileEc) || !IsEss(entry.path())) {
+					continue;
+				}
+				++a_result.filesSeen;
+
+				SaveFile save;
+				save.path = entry.path();
+				save.stem = text::PathUtf8(entry.path().stem());
+				const auto name = ParseSaveName(save.stem);
+				if (!name) {
+					a_result.failures.push_back({ save.path, "filename has no character ID (custom save name?)" });
+					continue;
+				}
+				save.name = *name;
+				saves.push_back(std::move(save));
+			}
+			if (ec) {
+				a_result.failures.push_back({ a_dir, std::format("directory iteration failed: {}", ec.message()) });
+			}
+			return saves;
+		}
+
+		bool ReadHeader(SaveFile& a_save, ScanResult& a_result, unsigned a_codePage)
+		{
+			std::string error;
+			const auto  header = ReadSaveHeader(a_save.path, error, a_codePage);
+			if (!header) {
+				a_result.failures.push_back({ a_save.path, error });
+				return false;
+			}
+			a_save.header = *header;
+			return true;
+		}
+
+		double MsSince(std::chrono::steady_clock::time_point a_start)
+		{
+			return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a_start).count();
+		}
 	}
 
 	std::optional<SaveHeader> ReadSaveHeader(const std::filesystem::path& a_path, std::string& a_error, unsigned a_codePage)
@@ -192,6 +265,7 @@ namespace charselect
 		if (!IEquals(parts.saveType, "Save") && !IEquals(parts.saveType, "Autosave") && !IEquals(parts.saveType, "Quicksave")) {
 			return std::nullopt;
 		}
+		parts.timestamp = NameTimestamp(a_stem.substr(second));
 		return parts;
 	}
 
@@ -201,43 +275,18 @@ namespace charselect
 		ScanResult result;
 
 		std::unordered_map<std::uint32_t, Character> byId;
-		std::error_code ec;
-		for (std::filesystem::directory_iterator it(a_dir, ec), end; !ec && it != end; it.increment(ec)) {
-			const auto& entry = *it;
-			std::error_code fileEc;
-			if (!entry.is_regular_file(fileEc) || !IsEss(entry.path())) {
-				continue;
+		for (auto& save : ListSaves(a_dir, result)) {
+			byId[save.name.characterId].characterId = save.name.characterId;
+			if (ReadHeader(save, result, a_codePage)) {
+				byId[save.name.characterId].saves.push_back(std::move(save));
 			}
-			++result.filesSeen;
-
-			SaveFile save;
-			save.path = entry.path();
-			save.stem = text::PathUtf8(entry.path().stem());
-
-			const auto name = ParseSaveName(save.stem);
-			if (!name) {
-				result.failures.push_back({ save.path, "filename has no character ID (custom save name?)" });
-				continue;
-			}
-			save.name = *name;
-
-			std::string error;
-			const auto header = ReadSaveHeader(save.path, error, a_codePage);
-			if (!header) {
-				result.failures.push_back({ save.path, error });
-				continue;
-			}
-			save.header = *header;
-
-			auto& character = byId[save.name.characterId];
-			character.characterId = save.name.characterId;
-			character.saves.push_back(std::move(save));
 		}
-		if (ec) {
-			result.failures.push_back({ a_dir, std::format("directory iteration failed: {}", ec.message()) });
-		}
+		result.charactersSeen = byId.size();
 
 		for (auto& [id, character] : byId) {
+			if (character.saves.empty()) {
+				continue;
+			}
 			std::ranges::sort(character.saves, [](const SaveFile& a, const SaveFile& b) {
 				return a.header.fileTime > b.header.fileTime;
 			});
@@ -247,7 +296,42 @@ namespace charselect
 			return a.Latest().header.fileTime > b.Latest().header.fileTime;
 		});
 
-		result.elapsedMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+		result.elapsedMs = MsSince(start);
+		return result;
+	}
+
+	ScanResult ScanLatestSaves(const std::filesystem::path& a_dir, std::size_t a_max, unsigned a_codePage)
+	{
+		const auto start = std::chrono::steady_clock::now();
+		ScanResult result;
+
+		// Newest first by the name's time; the stem breaks ties, so the order
+		// doesn't depend on the folder's.
+		auto saves = ListSaves(a_dir, result);
+		std::ranges::sort(saves, [](const SaveFile& a, const SaveFile& b) {
+			return a.name.timestamp != b.name.timestamp ? a.name.timestamp > b.name.timestamp : a.stem > b.stem;
+		});
+
+		// In that order, a character's first save is their newest, and the
+		// characters come most recently played first.
+		std::unordered_set<std::uint32_t> seen;
+		std::unordered_set<std::uint32_t> done;
+		for (auto& save : saves) {
+			const auto id = save.name.characterId;
+			seen.insert(id);
+			if (result.characters.size() >= a_max || done.contains(id)) {
+				continue;
+			}
+			if (ReadHeader(save, result, a_codePage)) {
+				done.insert(id);
+				auto& character = result.characters.emplace_back();
+				character.characterId = id;
+				character.saves.push_back(std::move(save));
+			}
+		}
+		result.charactersSeen = seen.size();
+
+		result.elapsedMs = MsSince(start);
 		return result;
 	}
 

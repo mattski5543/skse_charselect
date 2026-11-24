@@ -84,6 +84,14 @@ namespace charselect
 		Timers().Post(a_delay, std::move(a_fn));
 	}
 
+	// RaceMenu's DLL is loaded: every lobby character's look, and recording
+	// it in game, go through it. Meaningful once SKSE has loaded all plugins
+	// (from DataLoaded on).
+	inline bool RaceMenuLoaded()
+	{
+		return REX::W32::GetModuleHandleW(L"skee64.dll") != nullptr;
+	}
+
 	struct PluginForm
 	{
 		const RE::TESFile* file{ nullptr };

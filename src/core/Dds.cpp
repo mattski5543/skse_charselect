@@ -4,6 +4,7 @@
 
 #include "core/Files.h"
 
+#include <format>
 #include <fstream>
 #include <string>
 
@@ -38,10 +39,19 @@ namespace charselect::dds
 	}
 
 	bool Write(const std::filesystem::path& a_path, std::uint32_t a_width, std::uint32_t a_height, std::uint32_t a_format,
-		const std::uint8_t* a_data, std::uint32_t a_rowPitch)
+		const std::uint8_t* a_data, std::uint32_t a_rowPitch, std::string& a_error)
 	{
 		const auto bpp = BytesPerPixel(a_format);
-		if (bpp == 0 || !a_data || a_rowPitch < a_width * bpp) {
+		if (bpp == 0) {
+			a_error = std::format("format {} isn't one this writes", a_format);
+			return false;
+		}
+		if (!a_data) {
+			a_error = "no pixels";
+			return false;
+		}
+		if (a_rowPitch < a_width * bpp) {
+			a_error = std::format("rows of {} bytes are shorter than {} pixels", a_rowPitch, a_width);
 			return false;
 		}
 		const bool rgba = a_format == kR8G8B8A8_UNORM;
@@ -91,11 +101,10 @@ namespace charselect::dds
 				out.append(reinterpret_cast<const char*>(a_data + static_cast<std::size_t>(y) * a_rowPitch), static_cast<std::size_t>(a_width) * bpp);
 			}
 		}
-		std::string error;
-		return files::WriteAtomic(a_path, out, error);
+		return files::WriteAtomic(a_path, out, a_error);
 	}
 
-	bool WritePlaceholder(const std::filesystem::path& a_path, std::uint32_t a_argb)
+	bool WritePlaceholder(const std::filesystem::path& a_path, std::uint32_t a_argb, std::string& a_error)
 	{
 		std::string out;
 		out.reserve(kPlaceholderBytes);
@@ -127,8 +136,7 @@ namespace charselect::dds
 		for (std::uint32_t i = 0; i < kPlaceholderSize * kPlaceholderSize; ++i) {
 			WriteU32(out, pixel);
 		}
-		std::string error;
-		return files::WriteAtomic(a_path, out, error);
+		return files::WriteAtomic(a_path, out, a_error);
 	}
 
 	std::uint32_t SkinToneFromPreset(std::istream& a_preset, std::uint32_t a_default)
