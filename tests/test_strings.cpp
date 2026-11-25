@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -73,6 +74,44 @@ TEST_CASE("The shipped English file is the built-in text", "[strings]")
 	const auto              expected = EnglishFile();
 	REQUIRE(bytes.size() == expected.size());
 	CHECK(std::equal(bytes.begin(), bytes.end(), expected.begin(), [](char a, std::byte b) { return static_cast<std::byte>(a) == b; }));
+}
+
+TEST_CASE("Every shipped translation is whole, with the English text's places", "[strings]")
+{
+	// {0}, {1}... sorted: a translation may reorder them, not drop or add any.
+	const auto places = [](std::string_view a_text) {
+		std::vector<std::string> out;
+		for (std::size_t open = a_text.find('{'); open != std::string_view::npos; open = a_text.find('{', open + 1)) {
+			const auto close = a_text.find('}', open);
+			if (close != std::string_view::npos) {
+				out.emplace_back(a_text.substr(open, close - open + 1));
+			}
+		}
+		std::ranges::sort(out);
+		return out;
+	};
+
+	std::size_t files = 0;
+	for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::path(CHARSELECT_SOURCE_DIR) / "dist-files" / "Interface" / "Translations")) {
+		INFO(entry.path().filename().string());
+		CHECK(entry.path().filename().string().starts_with("CharSelect_"));
+		std::ifstream     in(entry.path(), std::ios::binary);
+		const std::string bytes{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+		std::string       error;
+		const auto translation = Translation::Parse(std::span(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size()), error);
+		REQUIRE(translation);
+		CHECK(translation->Found() == English().size());
+		CHECK(translation->Unknown().empty());
+		for (const auto& string : English()) {
+			INFO(string.key);
+			const auto text = translation->Find(string.str);
+			REQUIRE(text);
+			CHECK_FALSE(text->empty());
+			CHECK(places(*text) == places(string.english));
+		}
+		++files;
+	}
+	CHECK(files == 9);  // English and the eight languages the game ships in
 }
 
 TEST_CASE("The English file reads back as the built-in text", "[strings]")

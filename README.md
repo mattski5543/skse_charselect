@@ -119,7 +119,9 @@ If something looks wrong only after using the lobby, and not when you load the s
 
 ## Translating
 
-Character Select's own text (buttons, the layout editor and messages) is in English for now. To translate it, copy `Interface\Translations\CharSelect_ENGLISH.txt` to `CharSelect_<LANGUAGE>.txt` for your game's language (as in `sLanguage` in `Skyrim.ini`, for example `CharSelect_FRENCH.txt`), and translate the text after the tab on each line. Keep the part before the tab, and any `{0}`, `{1}` (they're filled in, in any order you put them). Save it as UTF-16 LE (UCS-2 LE BOM), like the game's other translation files. Anything you leave out shows in English. Translations are welcome: send them in an issue or on Nexus.
+Character Select's own text (buttons, the layout editor and messages) follows your game's language. Besides English, it comes in French, German, Italian, Spanish, Polish, Russian, Japanese and Chinese, but these are machine translations that no native speaker has checked yet, so some wording may be off. Corrections are very welcome: send them in an issue or on Nexus.
+
+The translations are text files in `Interface\Translations`, named after the game's language (as in `sLanguage` in `Skyrim.ini`), for example `CharSelect_FRENCH.txt`. To fix or add one, edit the text after the tab on each line. Keep the part before the tab, and any `{0}`, `{1}` (they're filled in, in any order you put them). Save it as UTF-16 LE (UCS-2 LE BOM), like the game's other translation files. Anything left out shows in English.
 
 ## Uninstalling
 
