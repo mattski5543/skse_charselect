@@ -1,11 +1,32 @@
-// Tests for the select screen helpers: screen edges, dates, left and right,
-// key repeat.
+// Tests for the select screen helpers: screen edges, the editor's list,
+// dates, left and right, key repeat.
 
 #include "core/UiRules.h"
 
 #include <catch2/catch_test_macros.hpp>
 
 using namespace charselect::ui;
+
+TEST_CASE("The layout editor's list fits up to nine characters", "[ui]")
+{
+	// The panel's lowest point: the list, then the rest at its tallest.
+	const auto bottom = [](const Frame& a_frame, std::size_t a_rows) {
+		return a_frame.FromTop(EditorList::kTop) + EditorRowStep(a_frame, a_rows) * static_cast<float>(a_rows) + EditorList::kBelow;
+	};
+	for (const Frame frame : { Frame{}, Frame{ 0, -40, 1280, 760 }, Frame{ -213, 0, 1493, 720 } }) {
+		for (std::size_t characters = 1; characters <= 9; ++characters) {
+			const auto rows = characters + 1;  // and the camera
+			INFO(characters << " characters, screen height " << frame.Height());
+			CHECK(bottom(frame, rows) <= frame.bottom - EditorList::kMargin);
+			CHECK(EditorRowStep(frame, rows) >= EditorList::kTightStep);
+		}
+	}
+	// Five characters (the default) keep the roomy rows.
+	CHECK(EditorRowStep(Frame{}, 6) == EditorList::kRoomyStep);
+	// A taller screen gives nine characters roomy rows too.
+	CHECK(EditorRowStep(Frame{ 0, -40, 1280, 760 }, 10) == EditorList::kRoomyStep);
+	CHECK(EditorRowStep(Frame{}, 0) == EditorList::kRoomyStep);
+}
 
 TEST_CASE("The select screen keeps to the screen's edges", "[ui]")
 {

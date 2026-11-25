@@ -6,8 +6,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
-#include <format>
 
 namespace charselect::ui
 {
@@ -37,6 +37,16 @@ namespace charselect::ui
 			"RaceSex Menu", "SafeZoneMenu", "Sleep/Wait Menu", "StatsMenu", "TitleSequence Menu", "Training Menu", "Tutorial Menu",
 			"TweenMenu", "WSActivateRollover", "CharSelectMenu" };
 		return a_alwaysOpen && !a_name.empty() && std::ranges::find(kNotOthers, a_name) == kNotOthers.end();
+	}
+
+	float EditorRowStep(const Frame& a_frame, std::size_t a_rows)
+	{
+		if (a_rows == 0) {
+			return EditorList::kRoomyStep;
+		}
+		const float room = a_frame.bottom - EditorList::kMargin - a_frame.FromTop(EditorList::kTop) - EditorList::kBelow;
+		const float step = std::floor(room / static_cast<float>(a_rows));
+		return std::clamp(step, EditorList::kTightStep, EditorList::kRoomyStep);
 	}
 
 	std::optional<std::size_t> StepSelection(const std::vector<std::size_t>& a_order, std::size_t a_selected, int a_dir)

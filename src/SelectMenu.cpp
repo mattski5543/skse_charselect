@@ -790,9 +790,13 @@ namespace charselect
 			auto rules = a_ui.Clip(a_root, "editRules", depth++);
 			a_ui.Rule(rules, cx, vis.FromTop(64), w, 50.0);
 
-			// What to move. Tighter rows for a long list, so the pose pickers still fit.
-			const float rowStep = targets.size() > 6 ? 21.0f : 26.0f;
-			float       y = vis.FromTop(76);
+			// What to move. Rows get tighter for many characters, so the rest
+			// of the panel (EditorList::kBelow) stays on screen.
+			using charselect::ui::EditorList;
+			const float rowStep = charselect::ui::EditorRowStep(vis, targets.size());
+			const float rowH = rowStep - 2.0f;
+			const bool  roomy = rowStep >= EditorList::kRoomyStep;
+			float       y = vis.FromTop(EditorList::kTop);
 			for (std::size_t i = 0; i < targets.size(); ++i) {
 				const auto& t = targets[i];
 				const auto  id = std::format("target{}", i);
@@ -800,14 +804,15 @@ namespace charselect
 				const bool  hover = g_view.hover == id;
 				auto        row = a_ui.Clip(panel, ("row" + std::to_string(i)).c_str(), static_cast<int>(10 + i));
 				if (sel) {
-					a_ui.Rect(row, x - 6, y, w + 12, 24, 0xFFFFFF, 8.0);
+					a_ui.Rect(row, x - 6, y, w + 12, rowH, 0xFFFFFF, 8.0);
 				}
-				a_ui.Text(row, "label", 1, x, y + 2, w * 0.62f, 22, t.label, 15, sel || hover ? kWhite : kText, "left", true, 0.5);
-				a_ui.Text(row, "kind", 2, x + w * 0.62f, y + 5, w * 0.38f, 20, t.kind, 11, sel ? kText : kDim, "right");
+				a_ui.Text(row, "label", 1, x, y + (rowH - 22.0f) / 2.0f + 1.0f, w * 0.62f, 22, t.label, roomy ? 15 : 13, sel || hover ? kWhite : kText,
+					"left", true, 0.5);
+				a_ui.Text(row, "kind", 2, x + w * 0.62f, y + (rowH - 20.0f) / 2.0f + 3.0f, w * 0.38f, 20, t.kind, 11, sel ? kText : kDim, "right");
 				if (sel) {
 					a_ui.Glow(row, kWhite, 0.2, 6.0, 1.0);
 				}
-				g_view.hits.push_back({ x - 6, y, w + 12, 24, id, [i]() { SetEditTarget(i); } });
+				g_view.hits.push_back({ x - 6, y, w + 12, rowH, id, [i]() { SetEditTarget(i); } });
 				y += rowStep;
 			}
 

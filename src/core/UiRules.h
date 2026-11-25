@@ -39,6 +39,25 @@ namespace charselect::ui
 		[[nodiscard]] float FromBottom(float a_y) const { return bottom - (kStageH - a_y); }
 	};
 
+	// The layout editor panel's list of what to move: the camera, then each
+	// character, one row each.
+	struct EditorList
+	{
+		static constexpr float kTop = 76.0f;         // from the screen's top, below the panel's title
+		static constexpr float kRoomyStep = 26.0f;   // between rows, when there's room
+		static constexpr float kTightStep = 20.0f;   // the least, for many characters
+		static constexpr float kMargin = 12.0f;      // left free at the screen's bottom
+		// The panel under the list at its tallest (SelectMenu.cpp, BuildEdit):
+		// rule and details 50, pose pickers and a note 106, the move pad 70
+		// above its centre and 102 below it to the save button, then the save,
+		// cancel and reset buttons 66.
+		static constexpr float kBelow = 394.0f;
+	};
+
+	// The step between the editor list's a_rows rows: roomy when it fits,
+	// tighter for many characters, so the panel keeps within a_frame.
+	[[nodiscard]] float EditorRowStep(const Frame& a_frame, std::size_t a_rows);
+
 	// "2026-10-13 20:48:15" -> "13 Oct 2026", in the game's language;
 	// anything else unchanged.
 	[[nodiscard]] std::string FriendlyDate(const std::string& a_when);
