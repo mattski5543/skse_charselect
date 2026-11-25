@@ -124,29 +124,29 @@ TEST_CASE("Names from the engine are written as UTF-8", "[sidecar]")
 	CHECK_NOTHROW(ToJson(raw).dump(2, ' ', false, json::error_handler_t::replace));
 }
 
-TEST_CASE("When to re-export a preset", "[sidecar]")
+TEST_CASE("When to export a face tint again", "[sidecar]")
 {
 	using Clock = std::chrono::steady_clock;
 	const auto t0 = Clock::time_point{} + 1h;
 
 	SECTION("never exported this session")
 	{
-		CHECK(NeedsPresetExport(false, std::nullopt, t0, false));
+		CHECK(NeedsTintExport(false, std::nullopt, t0, false));
 	}
 	SECTION("exported recently: skipped (quicksaves, autosaves)")
 	{
-		CHECK_FALSE(NeedsPresetExport(false, t0, t0 + 1min, false));
-		CHECK_FALSE(NeedsPresetExport(false, t0, t0 + 4min + 59s, false));
+		CHECK_FALSE(NeedsTintExport(false, t0, t0 + 1min, false));
+		CHECK_FALSE(NeedsTintExport(false, t0, t0 + 4min + 59s, false));
 	}
 	SECTION("exported 5 minutes ago or more")
 	{
-		CHECK(NeedsPresetExport(false, t0, t0 + 5min, false));
-		CHECK(NeedsPresetExport(false, t0, t0 + 1h, false));
+		CHECK(NeedsTintExport(false, t0, t0 + 5min, false));
+		CHECK(NeedsTintExport(false, t0, t0 + 1h, false));
 	}
-	SECTION("files missing, or RaceMenu closed: always")
+	SECTION("tint missing, or RaceMenu closed: always")
 	{
-		CHECK(NeedsPresetExport(true, t0, t0 + 1s, false));
-		CHECK(NeedsPresetExport(false, t0, t0 + 1s, true));
+		CHECK(NeedsTintExport(true, t0, t0 + 1s, false));
+		CHECK(NeedsTintExport(false, t0, t0 + 1s, true));
 	}
 }
 

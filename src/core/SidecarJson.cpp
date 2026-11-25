@@ -77,10 +77,10 @@ namespace charselect::sidecar
 		return s;
 	}
 
-	bool NeedsPresetExport(bool a_filesMissing, std::optional<std::chrono::steady_clock::time_point> a_lastExport,
+	bool NeedsTintExport(bool a_tintMissing, std::optional<std::chrono::steady_clock::time_point> a_lastExport,
 		std::chrono::steady_clock::time_point a_now, bool a_raceMenuDirty)
 	{
-		const bool stale = !a_lastExport || a_now - *a_lastExport >= kPresetExportInterval;
-		return a_filesMissing || stale || a_raceMenuDirty;
+		const bool stale = !a_lastExport || a_now - *a_lastExport >= kTintExportInterval;
+		return a_tintMissing || stale || a_raceMenuDirty;
 	}
 }

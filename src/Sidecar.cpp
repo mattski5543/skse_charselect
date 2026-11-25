@@ -23,7 +23,7 @@ namespace charselect::sidecar
 		using json = nlohmann::json;
 
 		std::mutex                                                                  g_lock;
-		std::unordered_map<std::uint32_t, std::chrono::steady_clock::time_point> g_lastExport;
+		std::unordered_map<std::uint32_t, std::chrono::steady_clock::time_point> g_lastTintExport;
 		bool                                                                        g_raceMenuDirty{ false };
 
 		// The tint export reads the player's rendered face, which can fail
@@ -34,7 +34,7 @@ namespace charselect::sidecar
 		ExportTracker g_exports;
 		bool          g_tintWatcher{ false };
 
-		void ExportPreset(ExportTracker::Ticket a_ticket);
+		void ExportPreset(ExportTracker::Ticket a_ticket, bool a_tint);
 
 		// The ticket's character is still the player, and the lobby isn't up.
 		bool StillCurrent(const ExportTracker::Ticket& a_ticket)
@@ -65,7 +65,7 @@ namespace charselect::sidecar
 			}
 			for (const auto& ticket : ready) {
 				logger::info("Sidecar: retrying tint export for {} now that the player is in third person", FormatCharacterId(ticket.characterId));
-				ExportPreset(ticket);
+				ExportPreset(ticket, true);
 			}
 			RunAfter(std::chrono::seconds(5), TintWatcherTick);
 		}
@@ -95,7 +95,7 @@ namespace charselect::sidecar
 			case ExportTracker::Outcome::kGiveUp:
 				logger::warn("Sidecar: giving up on the tint export for {} for now (tried again on a save {} minutes later, or after RaceMenu); "
 							 "the lobby will use a flat skin tone",
-					FormatCharacterId(id), std::chrono::duration_cast<std::chrono::minutes>(kPresetExportInterval).count());
+					FormatCharacterId(id), std::chrono::duration_cast<std::chrono::minutes>(kTintExportInterval).count());
 				return;
 			case ExportTracker::Outcome::kRetry:
 				logger::info("Sidecar: no tint texture was exported for {} (attempt {}, camera was {} person)", FormatCharacterId(id),
@@ -210,20 +210,19 @@ namespace charselect::sidecar
 			return out;
 		}
 
-		bool ShouldExportPreset(std::uint32_t id)
+		bool ShouldExportTint(std::uint32_t id)
 		{
 			std::scoped_lock lock(g_lock);
 			const auto now = std::chrono::steady_clock::now();
-			const auto it = g_lastExport.find(id);
+			const auto it = g_lastTintExport.find(id);
 			// A missing tint counts as missing until its export gave up this
 			// session; then the normal schedule retries it.
-			std::error_code ec;
-			const bool      presetMissing = !std::filesystem::exists(paths::PresetPath(id), ec) || (!tint::HasRealExport(id) && !g_exports.GaveUp(id));
-			const auto last = it == g_lastExport.end() ? std::nullopt : std::optional(it->second);
-			if (NeedsPresetExport(presetMissing, last, now, g_raceMenuDirty)) {
-				logger::debug("Sidecar: preset export needed (missing={}, stale={}, raceMenuDirty={})", presetMissing,
-					!last || now - *last >= kPresetExportInterval, g_raceMenuDirty);
-				g_lastExport[id] = now;
+			const bool tintMissing = !tint::HasRealExport(id) && !g_exports.GaveUp(id);
+			const auto last = it == g_lastTintExport.end() ? std::nullopt : std::optional(it->second);
+			if (NeedsTintExport(tintMissing, last, now, g_raceMenuDirty)) {
+				logger::debug("Sidecar: tint export needed (missing={}, stale={}, raceMenuDirty={})", tintMissing,
+					!last || now - *last >= kTintExportInterval, g_raceMenuDirty);
+				g_lastTintExport[id] = now;
 				g_raceMenuDirty = false;
 				return true;
 			}
@@ -237,8 +236,8 @@ namespace charselect::sidecar
 		// tint is exported by tint::ExportFromPlayer alone. SaveCharacterPreset
 		// writes to RaceMenu's Presets folder; the preset is moved from there
 		// to where CharGen.LoadCharacterEx reads it, replacing the previous
-		// one (which stays if the move fails).
-		void ExportPreset(ExportTracker::Ticket a_ticket)
+		// one (which stays if the move fails). a_tint: the face tint too.
+		void ExportPreset(ExportTracker::Ticket a_ticket, bool a_tint)
 		{
 			const auto id = a_ticket.characterId;
 			if (!StillCurrent(a_ticket)) {
@@ -254,7 +253,7 @@ namespace charselect::sidecar
 			const auto startedAt = std::filesystem::file_time_type::clock::now();
 			const bool thirdPerson = InThirdPerson();
 			const bool queued = papyrus::CallStatic("CharGen", "SaveCharacterPreset",
-				[a_ticket, id, name, start, startedAt, thirdPerson](const RE::BSScript::Variable&) {
+				[a_ticket, a_tint, id, name, start, startedAt, thirdPerson](const RE::BSScript::Variable&) {
 					const auto  staged = paths::PresetStagingPath(id);
 					const auto  path = paths::PresetPath(id);
 					std::string error;
@@ -266,23 +265,28 @@ namespace charselect::sidecar
 						logger::error("Sidecar: CharGen.SaveCharacterPreset('{}') finished but {} could not be moved to {} ({})", name,
 							paths::ForLog(staged), paths::ForLog(path), error);
 					}
-					QueueTask([a_ticket, name]() {
-						if (StillCurrent(a_ticket)) {
-							auto* player = RE::PlayerCharacter::GetSingleton();
-							appearance::CheckPreset(std::format("in game, just exported {}", name), a_ticket.characterId,
-								player ? player->GetActorBase() : nullptr);
+					QueueTask([a_ticket, a_tint, name]() {
+						if (!StillCurrent(a_ticket)) {
+							if (a_tint) {
+								logger::info("Sidecar: skipping the tint export for {}: the player has changed", FormatCharacterId(a_ticket.characterId));
+							}
+							return;
+						}
+						auto* player = RE::PlayerCharacter::GetSingleton();
+						appearance::CheckPreset(std::format("in game, just exported {}", name), a_ticket.characterId, player ? player->GetActorBase() : nullptr);
+						if (a_tint) {
 							tint::ExportFromPlayer(a_ticket.characterId);
-						} else {
-							logger::info("Sidecar: skipping the tint export for {}: the player has changed", FormatCharacterId(a_ticket.characterId));
 						}
 					});
-					RunAfter(std::chrono::seconds(3), [a_ticket, thirdPerson, startedAt]() { CheckTint(a_ticket, thirdPerson, startedAt); });
+					if (a_tint) {
+						RunAfter(std::chrono::seconds(3), [a_ticket, thirdPerson, startedAt]() { CheckTint(a_ticket, thirdPerson, startedAt); });
+					}
 				},
 				static_cast<RE::Actor*>(player), RE::BSFixedString(name));
 			if (!queued) {
 				logger::error("Sidecar: could not call CharGen.SaveCharacterPreset - is RaceMenu installed?");
 				std::scoped_lock lock(g_lock);
-				g_lastExport.erase(id);
+				g_lastTintExport.erase(id);
 			}
 		}
 	}
@@ -315,7 +319,7 @@ namespace charselect::sidecar
 		std::uint32_t g_loadEpoch{ 0 };
 
 		// Writes the sidecar for the current player and exports their preset
-		// (throttled). a_why: "save" or "load".
+		// (and their face tint, on its schedule). a_why: "save" or "load".
 		void Capture(std::string_view a_saveName, std::string_view a_why)
 		{
 			if (lobby::GetState() != lobby::State::kIdle) {
@@ -366,8 +370,8 @@ namespace charselect::sidecar
 			appearance::Log3D(who, player);
 			// Without RaceMenu there's no preset to save, and so no tint export
 			// either (the startup log says so once).
-			if (ticket && RaceMenuLoaded() && ShouldExportPreset(id)) {
-				ExportPreset(*ticket);
+			if (ticket && RaceMenuLoaded()) {
+				ExportPreset(*ticket, ShouldExportTint(id));
 			} else {
 				appearance::CheckPreset(who, id, npc);
 			}
@@ -457,7 +461,7 @@ namespace charselect::sidecar
 	{
 		std::scoped_lock lock(g_lock);
 		g_raceMenuDirty = true;
-		logger::info("Sidecar: RaceMenu closed, preset will be re-exported on next save");
+		logger::info("Sidecar: RaceMenu closed, the face tint will be exported again on the next save");
 	}
 
 	void MoveStrayPresets()

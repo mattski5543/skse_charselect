@@ -45,10 +45,12 @@ namespace charselect::sidecar
 	// or std::exception) on malformed values.
 	[[nodiscard]] Sidecar FromJson(const nlohmann::json& a_json);
 
-	// A character's preset is re-exported when its files are missing, when
-	// the last export is older than kPresetExportInterval (the export renders
-	// the face, so not on every quicksave), or after RaceMenu closed.
-	constexpr auto kPresetExportInterval = std::chrono::minutes(5);
-	[[nodiscard]] bool NeedsPresetExport(bool a_filesMissing, std::optional<std::chrono::steady_clock::time_point> a_lastExport,
+	// A character's preset is exported on every save and load, as their look
+	// can change outside RaceMenu (OBody's body presets, weight). Their face
+	// tint, which only RaceMenu changes, is exported again when it's missing,
+	// when the last export is older than kTintExportInterval (it renders the
+	// face, so not on every quicksave), or after RaceMenu closed.
+	constexpr auto kTintExportInterval = std::chrono::minutes(5);
+	[[nodiscard]] bool NeedsTintExport(bool a_tintMissing, std::optional<std::chrono::steady_clock::time_point> a_lastExport,
 		std::chrono::steady_clock::time_point a_now, bool a_raceMenuDirty);
 }
