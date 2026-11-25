@@ -65,10 +65,29 @@ TEST_CASE("The shipped CharSelect.ini parses cleanly and matches the built-in de
 	CHECK(s.lobbyHotkey == d.lobbyHotkey);
 	CHECK(s.debugLog == d.debugLog);
 	CHECK(s.keepCharacterAfterRaceMenu == d.keepCharacterAfterRaceMenu);
+	CHECK(s.textLanguage == d.textLanguage);
 	CHECK(s.lobbyCell == d.lobbyCell);
 	CHECK(s.fallbackCell == d.fallbackCell);
 	CHECK(s.maxCharacters == d.maxCharacters);
 	CHECK(s.standInOutfit == d.standInOutfit);
+}
+
+TEST_CASE("sTextLanguage takes a language's name, in any case", "[config]")
+{
+	ParseLog log;
+	CHECK(ParseText("[General]\nsTextLanguage = french\n", &log).textLanguage == "FRENCH");
+	CHECK(ParseText("[General]\nsTextLanguage =\n", &log).textLanguage.empty());
+	CHECK(log.warnings.empty());
+
+	// It becomes part of a file name: anything but letters is refused.
+	for (const auto* bad : { "..\\..\\x", "FRENCH.txt", "FR ENCH", "C:" }) {
+		INFO(bad);
+		ParseLog   badLog;
+		const auto s = ParseText(std::string("[General]\nsTextLanguage = ") + bad + "\n", &badLog);
+		CHECK(s.textLanguage.empty());
+		REQUIRE(badLog.warnings.size() == 1);
+		CHECK(badLog.warnings[0].find("letters only") != std::string::npos);
+	}
 }
 
 TEST_CASE("Every setting is read", "[config]")

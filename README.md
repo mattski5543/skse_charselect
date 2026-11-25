@@ -62,6 +62,7 @@ In `Data\SKSE\Plugins\CharSelect.ini`. Delete a line to go back to its default.
 | `bReplaceAtStartup` | `1` | `0` keeps the normal main menu when the game starts, and shows the lobby only when you go back to the main menu from a game. |
 | `bLobbyOnLoad` | `0` | `1` makes the main menu's Load button open the lobby. |
 | `bKeepCharacterAfterRaceMenu` | `1` | Keeps your saves under the same character when you change your look with RaceMenu during play. `0` is the game's own way: a new character every time. |
+| `sTextLanguage` | empty | The language of Character Select's own text, like `FRENCH` or `GERMAN`. Empty: the same as the game. |
 | `iLobbyHotkey` | `0x41` (F7) | The key that opens the lobby from the main menu. |
 | `bDebugLog` | `0` | `1` writes a detailed `CharSelect.log`, for reporting a problem. |
 | `sLobbyCell` | your installer choice | The lobby's location (a cell editor ID): `WhiterunBanneredMare`, `RiftenRaggedFlagon`, `SkyHavenTemple`, `HighHrothgarEntrance`, `SovngardeMeadHall`, or [your own](docs/CUSTOM_LOBBY.md). Several separated by commas: a different one at random each time the lobby opens. |
@@ -119,7 +120,7 @@ If something looks wrong only after using the lobby, and not when you load the s
 
 ## Translating
 
-Character Select's own text (buttons, the layout editor and messages) follows your game's language. Besides English, it comes in French, German, Italian, Spanish, Polish, Russian, Japanese and Chinese, but these are machine translations that no native speaker has checked yet, so some wording may be off. Corrections are very welcome: send them in an issue or on Nexus.
+Character Select's own text (buttons, the layout editor and messages) follows your game's language, or the one set with `sTextLanguage`. Besides English, it comes in French, German, Italian, Spanish, Polish, Russian, Japanese and Chinese, but these are machine translations that no native speaker has checked yet, so some wording may be off. Corrections are very welcome: send them in an issue or on Nexus.
 
 The translations are text files in `Interface\Translations`, named after the game's language (as in `sLanguage` in `Skyrim.ini`), for example `CharSelect_FRENCH.txt`. To fix or add one, edit the text after the tab on each line. Keep the part before the tab, and any `{0}`, `{1}` (they're filled in, in any order you put them). Save it as UTF-16 LE (UCS-2 LE BOM), like the game's other translation files. Anything left out shows in English.
 

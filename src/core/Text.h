@@ -20,6 +20,14 @@ namespace charselect::text
 		return std::string(a_text.substr(first, last - first + 1));
 	}
 
+	// ASCII upper case.
+	inline std::string Upper(std::string_view a_text)
+	{
+		std::string out(a_text);
+		std::ranges::transform(out, out.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+		return out;
+	}
+
 	// ASCII lower case.
 	inline std::string Lower(std::string_view a_text)
 	{

@@ -2,6 +2,7 @@
 
 #include "Translations.h"
 
+#include "Config.h"
 #include "core/Strings.h"
 
 namespace charselect::translations
@@ -11,10 +12,13 @@ namespace charselect::translations
 		// Far more than all of CharSelect's text in any language.
 		constexpr std::size_t kMaxFileSize = 1024 * 1024;
 
-		// The game's language setting, as the game itself uses it to pick its
-		// own translation files.
+		// sTextLanguage, or else the game's language setting, as the game
+		// itself uses it to pick its own translation files.
 		std::string Language()
 		{
+			if (const auto& chosen = config::Get().textLanguage; !chosen.empty()) {
+				return chosen;
+			}
 			auto*      ini = RE::INISettingCollection::GetSingleton();
 			const auto setting = ini ? ini->GetSetting("sLanguage:General") : nullptr;
 			if (setting && setting->GetType() == RE::Setting::Type::kString && setting->data.s && *setting->data.s) {
@@ -49,7 +53,7 @@ namespace charselect::translations
 		const auto path = std::format("Interface\\Translations\\CharSelect_{}.txt", language);
 		const auto bytes = ReadFile(path);
 		if (!bytes) {
-			logger::info("Text: no {} for the game's language; showing English", path);
+			logger::info("Text: no {}; showing English", path);
 			return;
 		}
 		std::string error;

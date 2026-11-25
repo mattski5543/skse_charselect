@@ -20,6 +20,7 @@ namespace charselect::config
 		std::uint32_t lobbyHotkey{ 0x41 };      // F7: enter the lobby from the vanilla main menu
 		bool          debugLog{ false };        // detailed CharSelect.log for reporting a problem
 		bool          keepCharacterAfterRaceMenu{ true };  // RaceMenu during play doesn't start a new character (CharacterId.h)
+		std::string   textLanguage;  // CharSelect's own text in this language ("FRENCH"); empty: the game's (sLanguage)
 
 		// [Lobby]
 		std::string lobbyCell{ "WhiterunBanneredMare" };  // one cell, or several separated by commas (see LobbyCells)

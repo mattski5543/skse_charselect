@@ -5,7 +5,9 @@
 #include "core/Text.h"
 
 #include <algorithm>
+#include <cctype>
 #include <exception>
+#include <stdexcept>
 #include <format>
 #include <utility>
 
@@ -81,6 +83,12 @@ namespace charselect::config
 					a_settings.debugLog = ParseBool(value);
 				} else if (id == "general.bkeepcharacterafterracemenu") {
 					a_settings.keepCharacterAfterRaceMenu = ParseBool(value);
+				} else if (id == "general.stextlanguage") {
+					// Part of a file name: letters only.
+					if (!std::ranges::all_of(value, [](unsigned char c) { return std::isalpha(c) != 0; })) {
+						throw std::invalid_argument("a language is letters only, like FRENCH");
+					}
+					a_settings.textLanguage = text::Upper(value);
 				} else if (id == "lobby.slobbycell") {
 					a_settings.lobbyCell = value;
 				} else if (id == "lobby.sfallbackcell") {
