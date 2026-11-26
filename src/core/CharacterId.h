@@ -13,9 +13,11 @@ namespace charselect::character
 	// lobby, for a character known in this game (a_known: from the names of
 	// the saves loaded and made since the last new game or main menu), when
 	// this just changed the game's ID. a_before is the game's ID before the
-	// change: the known character's, or 0 when the game hasn't set it yet
-	// (after a load, until the first save, when it sets the loaded save's
-	// ID). Any other ID isn't ours to replace. A new game's character
-	// creation has no known character, so it keeps the new ID.
+	// change: the known character's, or 0, as it is straight after the
+	// session's first load (the game sets the loaded save's ID a little
+	// later, without a save). Any other ID isn't ours to replace, including
+	// the previous character's, which the game keeps for a little while
+	// after loading another. A new game's character creation has no known
+	// character, so it keeps the new ID.
 	[[nodiscard]] std::optional<std::uint32_t> IdToKeep(bool a_enabled, bool a_lobbyIdle, std::optional<std::uint32_t> a_known, std::uint32_t a_before, std::uint32_t a_after);
 }

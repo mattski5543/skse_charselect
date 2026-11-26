@@ -26,9 +26,10 @@ namespace charselect::character
 		}
 
 		// The game's IDs next to the one from save names, for the debug log.
-		// After a load the game's is 0 until the first save. Its display ID
-		// (which the Load menu may list saves by) is only logged, never
-		// written: to see whether RaceMenu's name handler changes it too.
+		// Straight after a load the game's is 0 (the session's first load) or
+		// still the previous character's (loading another), until the game
+		// sets the loaded save's a little later. Its display ID (which the
+		// Load menu may list saves by) is only logged, never written.
 		void LogIds(std::string_view a_when)
 		{
 			if (!spdlog::should_log(spdlog::level::debug)) {
