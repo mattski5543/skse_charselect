@@ -28,6 +28,15 @@ namespace charselect::appearance
 	// plugin name and ID in this load order.
 	SavedTextureSet SavedFaceDetails(std::uint32_t a_characterId);
 
+	// The body morphs in a character's saved look: how many, and OBody's
+	// distribution keys among them (core/OBody.h).
+	struct SavedBody
+	{
+		std::size_t              morphs{ 0 };
+		std::vector<std::string> obodyKeys;
+	};
+	SavedBody SavedBodyMorphs(std::uint32_t a_characterId);
+
 	// Why RaceMenu's preset loading would leave a_part off a_npc ("" if it
 	// applies it): not flagged for the record's sex, or the record's race
 	// isn't in its valid-race list.

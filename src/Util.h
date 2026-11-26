@@ -92,6 +92,13 @@ namespace charselect
 		return REX::W32::GetModuleHandleW(L"skee64.dll") != nullptr;
 	}
 
+	// OBody NG's DLL is loaded: it gives NPCs bodies of its own, and the
+	// lobby keeps it off its characters (core/OBody.h).
+	inline bool OBodyLoaded()
+	{
+		return REX::W32::GetModuleHandleW(L"OBody.dll") != nullptr;
+	}
+
 	struct PluginForm
 	{
 		const RE::TESFile* file{ nullptr };

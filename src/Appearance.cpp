@@ -6,6 +6,7 @@
 #include "Tint.h"
 #include "Util.h"
 #include "core/Encoding.h"
+#include "core/OBody.h"
 
 #include <nlohmann/json.hpp>
 
@@ -197,6 +198,15 @@ namespace charselect::appearance
 		out.form = resolved.form ? const_cast<RE::TESForm*>(resolved.form)->As<RE::BGSTextureSet>() : nullptr;
 		out.problem = out.form ? "" : resolved.form ? "not a texture set" : resolved.problem;
 		return out;
+	}
+
+	SavedBody SavedBodyMorphs(std::uint32_t a_characterId)
+	{
+		const auto root = ReadPreset(a_characterId, "saved body");
+		if (!root) {
+			return {};
+		}
+		return { obody::BodyMorphCount(*root), obody::DistributionKeys(*root) };
 	}
 
 	namespace

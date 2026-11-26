@@ -16,6 +16,7 @@
 #include "core/Encoding.h"
 #include "core/FormKey.h"
 #include "core/LayoutMath.h"
+#include "core/OBody.h"
 #include "core/Strings.h"
 #include "core/Text.h"
 #include "core/UiRules.h"
@@ -91,6 +92,7 @@ namespace charselect::lobby
 		Stage             g_stage;
 		std::string       g_targetCell;
 		bool              g_triedFallback{ false };
+		std::vector<std::string> g_obodyMarkers;  // set on every lobby character while OBody is installed (core/OBody.h)
 		bool              g_spawnScheduled{ false };
 		std::atomic<bool> g_loadingScreenSeen{ false };  // since the last coc
 		bool              g_loadingWhileActive{ false };  // a loading screen opened with the select screen up
@@ -1145,6 +1147,36 @@ namespace charselect::lobby
 			poses::Configure(a_index, slot.view.ref, slot.furniture, slot.pos, slot.heading, slot.rest, slot.select);
 		}
 
+		// Debug log: the body morphs a ready lobby character has, next to the
+		// saved look's, and whether OBody counts them as left alone. Asked of
+		// RaceMenu (NiOverride.GetMorphNames, HasBodyMorph).
+		void LogBodyMorphs(std::size_t a_index, RE::Actor* a_actor)
+		{
+			if (!config::Get().debugLog) {
+				return;
+			}
+			const auto saved = appearance::SavedBodyMorphs(g_slots[a_index].data.characterId);
+			const auto handle = a_actor->CreateRefHandle();
+			papyrus::CallStatic("NiOverride", "GetMorphNames",
+				[a_index, saved, handle](const RE::BSScript::Variable& a_names) {
+					const auto count = a_names.IsArray() && a_names.GetArray() ? a_names.GetArray()->size() : 0;
+					auto       ref = handle.get();
+					if (!ref || !OBodyLoaded()) {
+						logger::debug("Lobby: slot {} body morphs: {} (saved look: {})", a_index + 1, count, saved.morphs);
+						return;
+					}
+					QueueTask([a_index, count, saved, ref]() {
+						papyrus::CallStatic("NiOverride", "HasBodyMorph",
+							[a_index, count, saved](const RE::BSScript::Variable& a_blacklisted) {
+								logger::debug("Lobby: slot {} body morphs: {} (saved look: {}); OBody blacklisted: {}", a_index + 1, count, saved.morphs,
+									a_blacklisted.IsBool() && a_blacklisted.GetBool());
+							},
+							ref.get(), RE::BSFixedString(obody::kBlacklisted), RE::BSFixedString(obody::kMorphKey));
+					});
+				},
+				static_cast<RE::TESObjectREFR*>(a_actor));
+		}
+
 		void FreezeSlot(std::uint32_t a_generation, std::size_t a_index)
 		{
 			if (a_generation != g_enterGeneration || g_state != State::kActive || a_index >= g_slots.size()) {
@@ -1171,6 +1203,7 @@ namespace charselect::lobby
 			MaybeReveal();
 			if (!slot.placeholder) {
 				appearance::Log3D(std::format("slot {} '{}' ready", a_index + 1, slot.data.name), actor);
+				LogBodyMorphs(a_index, actor);
 			}
 		}
 
@@ -1277,6 +1310,43 @@ namespace charselect::lobby
 			logger::debug("Lobby: slot {} face details {:08X}", a_index + 1, saved.form->GetFormID());
 		}
 
+		void EnableSlot(std::uint32_t a_generation, std::size_t a_index);
+
+		// OBody gives every NPC it meets a body of its own as their 3D is
+		// built, and refits it when armor goes on: a lobby character would
+		// lose the body they were saved with, which already has their OBody
+		// preset in it (and their refit for what they wear). OBody leaves an
+		// actor alone that has two of its own markers, body morphs that change
+		// no mesh: its distribution key and obody_blacklisted (core/OBody.h).
+		// They go on through RaceMenu's own NiOverride.SetBodyMorph, one call
+		// after the other, after the preset (which clears body morphs) and
+		// before the actor is enabled. This lobby game is never saved.
+		void MarkForOBody(std::uint32_t a_generation, std::size_t a_index, std::size_t a_next)
+		{
+			if (a_generation != g_enterGeneration || g_state != State::kActive || a_index >= g_slots.size()) {
+				return;
+			}
+			if (a_next >= g_obodyMarkers.size()) {
+				EnableSlot(a_generation, a_index);
+				return;
+			}
+			auto  ref = g_slots[a_index].view.ref.get();
+			auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
+			if (!actor) {
+				FinishSlotFailed(a_index, "actor vanished before OBody's markers went on");
+				return;
+			}
+			const bool queued = papyrus::CallStatic("NiOverride", "SetBodyMorph",
+				[a_generation, a_index, a_next](const RE::BSScript::Variable&) {
+					QueueTask([a_generation, a_index, a_next]() { MarkForOBody(a_generation, a_index, a_next + 1); });
+				},
+				static_cast<RE::TESObjectREFR*>(actor), RE::BSFixedString(g_obodyMarkers[a_next]), RE::BSFixedString(obody::kMorphKey), 1.0f);
+			if (!queued) {
+				logger::warn("Lobby: slot {}: could not call NiOverride.SetBodyMorph; OBody may give this character a body of its own", a_index + 1);
+				EnableSlot(a_generation, a_index);
+			}
+		}
+
 		void OnPresetApplied(std::uint32_t a_generation, std::size_t a_index, bool a_ok)
 		{
 			if (a_generation != g_enterGeneration || g_state != State::kActive || a_index >= g_slots.size()) {
@@ -1301,6 +1371,18 @@ namespace charselect::lobby
 				SetFaceDetails(a_index, slot);
 				appearance::CheckPreset(std::format("slot {} '{}' with missing parts added", a_index + 1, slot.data.name),
 					slot.data.characterId, slot.npc);
+			}
+			MarkForOBody(a_generation, a_index, 0);
+		}
+
+		void EnableSlot(std::uint32_t a_generation, std::size_t a_index)
+		{
+			auto& slot = g_slots[a_index];
+			auto  ref = slot.view.ref.get();
+			auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
+			if (!actor) {
+				FinishSlotFailed(a_index, "actor vanished before it was shown");
+				return;
 			}
 			actor->Enable(false);
 			// AI on from the first frame, so its idle is running long before
@@ -2256,6 +2338,24 @@ namespace charselect::lobby
 				g_onFailure(strings::Get(strings::Str::kNoCharacters), true);
 			}
 			return;
+		}
+		g_obodyMarkers.clear();
+		if (OBodyLoaded()) {
+			std::vector<std::vector<std::string>> keys;
+			for (const auto& slot : slots) {
+				if (!slot.placeholder) {
+					keys.push_back(appearance::SavedBodyMorphs(slot.data.characterId).obodyKeys);
+				}
+			}
+			g_obodyMarkers = obody::LobbyMarkers(keys);
+			logger::info("Lobby: OBody is installed; its markers keep it off the lobby's characters, who keep their saved bodies ({})",
+				[&]() {
+					std::string list;
+					for (const auto& marker : g_obodyMarkers) {
+						list += (list.empty() ? "" : ", ") + marker;
+					}
+					return list;
+				}());
 		}
 		{
 			std::scoped_lock lock(g_lock);
