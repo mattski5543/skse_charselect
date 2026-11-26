@@ -39,6 +39,17 @@ namespace charselect::ui
 		[[nodiscard]] float FromBottom(float a_y) const { return bottom - (kStageH - a_y); }
 	};
 
+	// The buttons the legends show for a gamepad.
+	enum class PadButtons
+	{
+		kXbox,
+		kPlayStation,
+	};
+	// a_setting: iGamepadButtons (0 the controller's own, 1 Xbox, 2
+	// PlayStation). a_playStationPad: the game is using a PlayStation
+	// controller.
+	[[nodiscard]] PadButtons ChoosePadButtons(int a_setting, bool a_playStationPad);
+
 	// The layout editor panel's list of what to move: the camera, then each
 	// character, one row each.
 	struct EditorList

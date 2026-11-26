@@ -32,8 +32,8 @@ namespace charselect::config
 		}
 
 		const auto& s = g_settings;
-		logger::info("Config: replaceMainMenu={} atStartup={} onLoad={} hotkey={:#x} debugLog={} keepCharacter={} textLanguage='{}' cell='{}' fallback='{}' max={}",
-			s.replaceMainMenu, s.replaceAtStartup, s.lobbyOnLoad, s.lobbyHotkey, s.debugLog, s.keepCharacterAfterRaceMenu, s.textLanguage, s.lobbyCell,
-			s.fallbackCell, s.maxCharacters);
+		logger::info("Config: replaceMainMenu={} atStartup={} onLoad={} hotkey={:#x} debugLog={} keepCharacter={} textLanguage='{}' gamepadButtons={} cell='{}' fallback='{}' max={}",
+			s.replaceMainMenu, s.replaceAtStartup, s.lobbyOnLoad, s.lobbyHotkey, s.debugLog, s.keepCharacterAfterRaceMenu, s.textLanguage, s.gamepadButtons,
+			s.lobbyCell, s.fallbackCell, s.maxCharacters);
 	}
 }

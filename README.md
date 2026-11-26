@@ -50,6 +50,8 @@ An SKSE plugin that swaps Skyrim's main menu for a lobby with the characters fro
 
 **Main Menu** takes you to the normal main menu. F7 there brings the lobby back.
 
+The controller buttons are Xbox's (A, B, X); a PlayStation controller shows cross, circle and square in the same places (see `iGamepadButtons`).
+
 **Layout editor:** press F8 in the lobby. Pick the camera or a character from the list (or click one), then move with the arrows or WASD, turn with Q/E, raise or lower with R/F, and tilt the camera with T/G. Hold a key to keep going. Characters also get a pose for when they're idle, one for when they're selected, and a seat. **Save & close** (Enter or F8) keeps it, **Cancel** (Esc) throws it away, **Reset to default** goes back to the built-in layout. Your layout is saved in `Documents\My Games\Skyrim Special Edition\SKSE\CharSelect\Layout.ini`.
 
 ## Settings
@@ -62,6 +64,7 @@ In `Data\SKSE\Plugins\CharSelect.ini`. Delete a line to go back to its default.
 | `bReplaceAtStartup` | `1` | `0` keeps the normal main menu when the game starts, and shows the lobby only when you go back to the main menu from a game. |
 | `bLobbyOnLoad` | `0` | `1` makes the main menu's Load button open the lobby. |
 | `bKeepCharacterAfterRaceMenu` | `1` | Keeps your saves under the same character when you change your look with RaceMenu during play. `0` is the game's own way: a new character every time. |
+| `iGamepadButtons` | `0` | Which controller buttons to show: `0` your controller's own, `1` always Xbox, `2` always PlayStation. Use `2` if your PlayStation controller shows Xbox buttons (Steam Input and DS4Windows make it look like an Xbox one). |
 | `sTextLanguage` | empty | The language of Character Select's own text, like `FRENCH` or `GERMAN`. Empty: the same as the game. |
 | `iLobbyHotkey` | `0x41` (F7) | The key that opens the lobby from the main menu. |
 | `bDebugLog` | `0` | `1` writes a detailed `CharSelect.log`, for reporting a problem. |

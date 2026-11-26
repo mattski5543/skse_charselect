@@ -83,6 +83,8 @@ namespace charselect::config
 					a_settings.debugLog = ParseBool(value);
 				} else if (id == "general.bkeepcharacterafterracemenu") {
 					a_settings.keepCharacterAfterRaceMenu = ParseBool(value);
+				} else if (id == "general.igamepadbuttons") {
+					a_settings.gamepadButtons = static_cast<int>(std::clamp(std::stol(value), 0L, 2L));
 				} else if (id == "general.stextlanguage") {
 					// Part of a file name: letters only.
 					if (!std::ranges::all_of(value, [](unsigned char c) { return std::isalpha(c) != 0; })) {

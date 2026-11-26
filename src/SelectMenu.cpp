@@ -4,6 +4,7 @@
 
 #include "SelectMenu.h"
 
+#include "Config.h"
 #include "Frontend.h"
 #include "Lobby.h"
 #include "Util.h"
@@ -72,6 +73,7 @@ namespace charselect
 			std::optional<std::size_t>    highlighted;  // ShowSelect: the lobby's lit character, to start on
 			std::vector<SelectMenu::EditKey> editKeys;
 			bool                          gamepad{ false };  // last input came from a gamepad
+			ui::PadButtons                padButtons{ ui::PadButtons::kXbox };
 			bool                          reshow{ false };   // a Show*() call: ends a fade-out blackout
 		} g_shared;
 
@@ -95,6 +97,7 @@ namespace charselect
 			bool                         spinnerBuilt{ false };  // _root.ui.spinner exists
 			float                        spinTime{ 0.0f };
 			bool                         gamepad{ false };  // legends show gamepad buttons
+			ui::PadButtons               padButtons{ ui::PadButtons::kXbox };  // which kind
 			// Fade to black before leaving (Play, New Game, Main Menu, Quit).
 			float                        fadeOut{ -1.0f };   // seconds elapsed; < 0 when not fading
 			bool                         blackout{ false };  // faded out; stays black until the next screen
@@ -308,6 +311,25 @@ namespace charselect
 					}
 				}
 				a_clip.Invoke("endFill");
+			}
+
+			// Straight lines through a_points, back to the first if a_closed; no fill.
+			void Lines(RE::GFxValue& a_clip, std::initializer_list<std::pair<float, float>> a_points, double a_color, double a_alpha, double a_thickness,
+				bool a_closed)
+			{
+				std::array<RE::GFxValue, 3> ls{ RE::GFxValue(a_thickness), RE::GFxValue(a_color), RE::GFxValue(a_alpha) };
+				a_clip.Invoke("lineStyle", nullptr, ls);
+				bool first = true;
+				for (const auto& [x, y] : a_points) {
+					if (std::exchange(first, false)) {
+						MoveTo(a_clip, x, y);
+					} else {
+						LineTo(a_clip, x, y);
+					}
+				}
+				if (a_closed && a_points.size() > 1) {
+					LineTo(a_clip, a_points.begin()->first, a_points.begin()->second);
+				}
 			}
 
 			// A ring of ticks around (0, 0), brightest at the top and fading
@@ -638,6 +660,32 @@ namespace charselect
 		{
 			auto clip = a_ui.Clip(a_parent, std::format("g{}", a_depth).c_str(), a_depth);
 			++a_depth;
+			if (a_key.starts_with("pad:") && g_view.padButtons == ui::PadButtons::kPlayStation) {
+				// PlayStation's shapes and colours, in the places of Xbox's A
+				// (cross), B (circle), X (square) and Y (triangle).
+				const char  letter = a_key.size() > 4 ? a_key[4] : 'A';
+				const float r = kGlyphH / 2.0f, cx = a_x + r, s = 4.2f;
+				a_ui.Circle(clip, cx, a_cy, r, kBlack, 55.0, kText, 60.0);
+				switch (letter) {
+				case 'B':
+					a_ui.Circle(clip, cx, a_cy, s, kBlack, 0.0, 0xE8505B, 100.0);
+					break;
+				case 'X':
+					a_ui.Lines(clip, { { cx - s * 0.9f, a_cy - s * 0.9f }, { cx + s * 0.9f, a_cy - s * 0.9f }, { cx + s * 0.9f, a_cy + s * 0.9f },
+									   { cx - s * 0.9f, a_cy + s * 0.9f } },
+						0xD883C6, 100.0, 1.5, true);
+					break;
+				case 'Y':
+					a_ui.Lines(clip, { { cx, a_cy - s * 1.05f }, { cx + s * 1.1f, a_cy + s * 0.8f }, { cx - s * 1.1f, a_cy + s * 0.8f } }, 0x3FD1A6, 100.0, 1.5,
+						true);
+					break;
+				default:
+					a_ui.Lines(clip, { { cx - s, a_cy - s }, { cx + s, a_cy + s } }, 0x7CB2E8, 100.0, 1.6, false);
+					a_ui.Lines(clip, { { cx - s, a_cy + s }, { cx + s, a_cy - s } }, 0x7CB2E8, 100.0, 1.6, false);
+					break;
+				}
+				return kGlyphH;
+			}
 			if (a_key.starts_with("pad:")) {
 				// Xbox colours, like Skyrim's own gamepad prompts.
 				const char  letter = a_key.size() > 4 ? a_key[4] : 'A';
@@ -1247,11 +1295,31 @@ namespace charselect
 		logger::debug("SelectMenu: splash '{}'", a_text);
 	}
 
+	namespace
+	{
+		// The game is using a PlayStation controller through its own
+		// PlayStation support (not one that Steam Input or DS4Windows makes
+		// look like an Xbox one, which iGamepadButtons = 2 is for).
+		bool PlayStationPad()
+		{
+			auto* manager = RE::BSInputDeviceManager::GetSingleton();
+			auto* handler = manager ? manager->GetGamepadHandler() : nullptr;
+			auto* pad = handler ? handler->GetRuntimeData().currentPCGamePadDelegate : nullptr;
+			return pad && skyrim_cast<RE::BSPCOrbisGamepadDevice*>(pad) != nullptr;
+		}
+	}
+
 	void SelectMenu::SetGamepad(bool a_gamepad)
 	{
+		const auto buttons = a_gamepad ? ui::ChoosePadButtons(config::Get().gamepadButtons, PlayStationPad()) : ui::PadButtons::kXbox;
 		std::scoped_lock lock(g_shared.lock);
-		if (g_shared.gamepad != a_gamepad) {
+		if (g_shared.gamepad != a_gamepad || g_shared.padButtons != buttons) {
+			if (a_gamepad) {
+				logger::debug("SelectMenu: gamepad buttons: {} (iGamepadButtons = {})", buttons == ui::PadButtons::kPlayStation ? "PlayStation" : "Xbox",
+					config::Get().gamepadButtons);
+			}
 			g_shared.gamepad = a_gamepad;
+			g_shared.padButtons = buttons;
 			g_shared.dirty = true;
 		}
 	}
@@ -1440,6 +1508,7 @@ namespace charselect
 				}
 				g_view.splashText = g_shared.splashText;
 				g_view.gamepad = g_shared.gamepad;
+				g_view.padButtons = g_shared.padButtons;
 				g_view.slots = g_shared.slots;
 				if (const auto lit = std::exchange(g_shared.highlighted, std::nullopt)) {
 					g_view.selected = *lit;

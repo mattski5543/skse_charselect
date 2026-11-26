@@ -21,6 +21,7 @@ namespace charselect::config
 		bool          debugLog{ false };        // detailed CharSelect.log for reporting a problem
 		bool          keepCharacterAfterRaceMenu{ true };  // RaceMenu during play doesn't start a new character (CharacterId.h)
 		std::string   textLanguage;  // CharSelect's own text in this language ("FRENCH"); empty: the game's (sLanguage)
+		int           gamepadButtons{ 0 };  // legend buttons for a gamepad: 0 the controller's own, 1 Xbox, 2 PlayStation
 
 		// [Lobby]
 		std::string lobbyCell{ "WhiterunBanneredMare" };  // one cell, or several separated by commas (see LobbyCells)

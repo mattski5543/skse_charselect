@@ -7,6 +7,15 @@
 
 using namespace charselect::ui;
 
+TEST_CASE("Gamepad buttons follow the controller unless set", "[ui]")
+{
+	CHECK(ChoosePadButtons(0, false) == PadButtons::kXbox);
+	CHECK(ChoosePadButtons(0, true) == PadButtons::kPlayStation);
+	CHECK(ChoosePadButtons(1, true) == PadButtons::kXbox);
+	CHECK(ChoosePadButtons(2, false) == PadButtons::kPlayStation);
+	CHECK(ChoosePadButtons(5, true) == PadButtons::kPlayStation);  // anything else: the controller's own
+}
+
 TEST_CASE("The layout editor's list fits up to nine characters", "[ui]")
 {
 	// The panel's lowest point: the list, then the rest at its tallest.

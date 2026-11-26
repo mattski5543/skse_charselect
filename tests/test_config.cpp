@@ -66,6 +66,7 @@ TEST_CASE("The shipped CharSelect.ini parses cleanly and matches the built-in de
 	CHECK(s.debugLog == d.debugLog);
 	CHECK(s.keepCharacterAfterRaceMenu == d.keepCharacterAfterRaceMenu);
 	CHECK(s.textLanguage == d.textLanguage);
+	CHECK(s.gamepadButtons == d.gamepadButtons);
 	CHECK(s.lobbyCell == d.lobbyCell);
 	CHECK(s.fallbackCell == d.fallbackCell);
 	CHECK(s.maxCharacters == d.maxCharacters);
@@ -97,6 +98,7 @@ TEST_CASE("Every setting is read", "[config]")
 [General]
 bReplaceMainMenu = 0
 iLobbyHotkey = 0x42
+iGamepadButtons = 2
 [Lobby]
 sLobbyCell = RiverwoodSleepingGiantInn
 sFallbackCell = WhiterunDragonsreach
@@ -107,10 +109,18 @@ sStandInOutfit = 0x00012345|My Mod.esp
 	CHECK(log.warnings.empty());
 	CHECK_FALSE(s.replaceMainMenu);
 	CHECK(s.lobbyHotkey == 0x42);
+	CHECK(s.gamepadButtons == 2);
 	CHECK(s.lobbyCell == "RiverwoodSleepingGiantInn");
 	CHECK(s.fallbackCell == "WhiterunDragonsreach");
 	CHECK(s.maxCharacters == 7);
 	CHECK(s.standInOutfit == std::vector<std::string>{ "0x00012345|My Mod.esp" });
+}
+
+TEST_CASE("iGamepadButtons keeps to its three choices", "[config]")
+{
+	CHECK(ParseText("[General]\niGamepadButtons = 1\n").gamepadButtons == 1);
+	CHECK(ParseText("[General]\niGamepadButtons = 7\n").gamepadButtons == 2);
+	CHECK(ParseText("[General]\niGamepadButtons = -1\n").gamepadButtons == 0);
 }
 
 TEST_CASE("Sections and keys ignore case and spacing", "[config]")

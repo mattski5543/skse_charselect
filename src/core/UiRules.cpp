@@ -39,6 +39,18 @@ namespace charselect::ui
 		return a_alwaysOpen && !a_name.empty() && std::ranges::find(kNotOthers, a_name) == kNotOthers.end();
 	}
 
+	PadButtons ChoosePadButtons(int a_setting, bool a_playStationPad)
+	{
+		switch (a_setting) {
+		case 1:
+			return PadButtons::kXbox;
+		case 2:
+			return PadButtons::kPlayStation;
+		default:
+			return a_playStationPad ? PadButtons::kPlayStation : PadButtons::kXbox;
+		}
+	}
+
 	float EditorRowStep(const Frame& a_frame, std::size_t a_rows)
 	{
 		if (a_rows == 0) {
