@@ -1097,6 +1097,19 @@ namespace charselect::lobby
 		// The splash stays up until every character is in its pose (seated
 		// characters seated), so nobody is seen in the reference pose or
 		// walking to a bench.
+		// RaceMenu shapes a body and its armor to the body morphs as each
+		// piece is attached, except while it's "reverting": from leaving a
+		// game (back to the main menu) until the next save loads. The lobby
+		// after playing is a new game, not a load, so there it held every
+		// lobby character's shape back (until a load that never came for
+		// them), and they showed default bodies. RaceMenu's own
+		// NiOverride.UpdateModelWeight shapes what the actor wears now,
+		// whatever that state; harmless when nothing was held back.
+		void UpdateBodyMorphs(RE::Actor* a_actor)
+		{
+			papyrus::CallStatic("NiOverride", "UpdateModelWeight", {}, static_cast<RE::TESObjectREFR*>(a_actor));
+		}
+
 		void MaybeReveal()
 		{
 			if (g_revealed || g_state != State::kActive || g_revealScheduled) {
@@ -1120,6 +1133,14 @@ namespace charselect::lobby
 				}
 			}
 			g_revealScheduled = true;
+			// Again for everyone, for any gear that went on after their own
+			// update (FreezeSlot).
+			for (const auto& slot : g_slots) {
+				auto ref = slot.view.ref.get();
+				if (auto* actor = ref ? ref->As<RE::Actor>() : nullptr; actor && slot.view.ready && !slot.placeholder) {
+					UpdateBodyMorphs(actor);
+				}
+			}
 			const auto generation = g_enterGeneration.load();
 			RunAfter(kRevealSettle, [generation]() {
 				if (generation == g_enterGeneration) {
@@ -1202,6 +1223,7 @@ namespace charselect::lobby
 			logger::info("Lobby: slot {} '{}' ready ({:08X})", a_index + 1, slot.data.name, actor->GetFormID());
 			MaybeReveal();
 			if (!slot.placeholder) {
+				UpdateBodyMorphs(actor);
 				appearance::Log3D(std::format("slot {} '{}' ready", a_index + 1, slot.data.name), actor);
 				LogBodyMorphs(a_index, actor);
 			}
