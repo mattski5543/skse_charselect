@@ -166,6 +166,13 @@ TEST_CASE("Translation files are read as the game reads them", "[strings]")
 		REQUIRE(t.Unknown().size() == 2);
 		CHECK(t.Unknown()[0] == "$CharSelect_Gone");
 	}
+	SECTION("an emptied line stays English")
+	{
+		const auto t = Parsed(u"$CharSelect_Quit\t\r\n$CharSelect_Load\tCHARGER\r\n");
+		CHECK_FALSE(t.Find(Str::kQuit));
+		CHECK(t.Find(Str::kLoad) == "CHARGER");
+		CHECK(t.Found() == 1);
+	}
 	SECTION("an empty file has nothing")
 	{
 		CHECK(Parsed(u"").Found() == 0);

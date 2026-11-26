@@ -57,7 +57,10 @@ namespace charselect::translations
 			return;
 		}
 		std::string error;
-		auto        translation = strings::Translation::Parse(*bytes, error);
+		if (bytes->size() >= kMaxFileSize) {
+			logger::warn("Text: {} is over {} KB; only its start is read", path, kMaxFileSize / 1024);
+		}
+		auto translation = strings::Translation::Parse(*bytes, error);
 		if (!translation) {
 			logger::warn("Text: {} not used: {}; showing English", path, error);
 			return;

@@ -44,8 +44,9 @@ namespace charselect::obody
 			}
 			const auto& text = name->get_ref<const std::string&>();
 			const bool  underOBody = std::ranges::any_of(*keys, [](const nlohmann::json& a_key) {
-                return a_key.is_object() && a_key.value("key", std::string{}) == kMorphKey;
-            });
+				const auto key = a_key.is_object() ? a_key.find("key") : a_key.end();
+				return key != a_key.end() && key->is_string() && key->get_ref<const std::string&>() == kMorphKey;
+			});
 			if (underOBody && IsDistributionKey(text) && std::ranges::find(out, text) == out.end()) {
 				out.push_back(text);
 			}

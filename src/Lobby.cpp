@@ -1094,9 +1094,6 @@ namespace charselect::lobby
 			}
 		}
 
-		// The splash stays up until every character is in its pose (seated
-		// characters seated), so nobody is seen in the reference pose or
-		// walking to a bench.
 		// RaceMenu shapes a body and its armor to the body morphs as each
 		// piece is attached, except while it's "reverting": from leaving a
 		// game (back to the main menu) until the next save loads. The lobby
@@ -1110,6 +1107,9 @@ namespace charselect::lobby
 			papyrus::CallStatic("NiOverride", "UpdateModelWeight", {}, static_cast<RE::TESObjectREFR*>(a_actor));
 		}
 
+		// The splash stays up until every character is in its pose (seated
+		// characters seated), so nobody is seen in the reference pose or
+		// walking to a bench.
 		void MaybeReveal()
 		{
 			if (g_revealed || g_state != State::kActive || g_revealScheduled) {
@@ -1133,8 +1133,8 @@ namespace charselect::lobby
 				}
 			}
 			g_revealScheduled = true;
-			// Again for everyone, for any gear that went on after their own
-			// update (FreezeSlot).
+			// Everyone is dressed and in place: their shapes, before the
+			// reveal settles.
 			for (const auto& slot : g_slots) {
 				auto ref = slot.view.ref.get();
 				if (auto* actor = ref ? ref->As<RE::Actor>() : nullptr; actor && slot.view.ready && !slot.placeholder) {
@@ -1178,15 +1178,19 @@ namespace charselect::lobby
 			}
 			const auto saved = appearance::SavedBodyMorphs(g_slots[a_index].data.characterId);
 			const auto handle = a_actor->CreateRefHandle();
+			const auto generation = g_enterGeneration.load();
 			papyrus::CallStatic("NiOverride", "GetMorphNames",
-				[a_index, saved, handle](const RE::BSScript::Variable& a_names) {
+				[a_index, saved, handle, generation](const RE::BSScript::Variable& a_names) {
 					const auto count = a_names.IsArray() && a_names.GetArray() ? a_names.GetArray()->size() : 0;
-					auto       ref = handle.get();
-					if (!ref || !OBodyLoaded()) {
+					if (!OBodyLoaded()) {
 						logger::debug("Lobby: slot {} body morphs: {} (saved look: {})", a_index + 1, count, saved.morphs);
 						return;
 					}
-					QueueTask([a_index, count, saved, ref]() {
+					QueueTask([a_index, count, saved, handle, generation]() {
+						auto ref = handle.get();
+						if (!ref || generation != g_enterGeneration || g_state != State::kActive) {
+							return;
+						}
 						papyrus::CallStatic("NiOverride", "HasBodyMorph",
 							[a_index, count, saved](const RE::BSScript::Variable& a_blacklisted) {
 								logger::debug("Lobby: slot {} body morphs: {} (saved look: {}); OBody blacklisted: {}", a_index + 1, count, saved.morphs,
@@ -1223,7 +1227,6 @@ namespace charselect::lobby
 			logger::info("Lobby: slot {} '{}' ready ({:08X})", a_index + 1, slot.data.name, actor->GetFormID());
 			MaybeReveal();
 			if (!slot.placeholder) {
-				UpdateBodyMorphs(actor);
 				appearance::Log3D(std::format("slot {} '{}' ready", a_index + 1, slot.data.name), actor);
 				LogBodyMorphs(a_index, actor);
 			}

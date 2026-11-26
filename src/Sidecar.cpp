@@ -371,7 +371,10 @@ namespace charselect::sidecar
 			// Without RaceMenu there's no preset to save, and so no tint export
 			// either (the startup log says so once).
 			if (ticket && RaceMenuLoaded()) {
-				ExportPreset(*ticket, ShouldExportTint(id));
+				// Right after the save, not while it's being written: the
+				// export is a Papyrus call, and one dispatched now could be
+				// written into the save as a script still waiting to run.
+				QueueTask([ticket = *ticket, tint = ShouldExportTint(id)]() { ExportPreset(ticket, tint); });
 			} else {
 				appearance::CheckPreset(who, id, npc);
 			}

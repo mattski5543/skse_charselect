@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <cctype>
 #include <exception>
-#include <stdexcept>
 #include <format>
+#include <stdexcept>
 #include <utility>
 
 namespace charselect::config

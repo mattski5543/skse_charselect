@@ -212,12 +212,22 @@ namespace charselect
 				}
 				tf.SetMember("text", RE::GFxValue(a_text.c_str()));
 				// Text wider than its field (a longer translation) gets smaller
-				// to fit, rather than cut off.
+				// to fit, rather than cut off, its spacing too; measured again
+				// once, as letters don't shrink exactly in step. Not below 60%.
 				const float room = a_w - 4.0f;  // the field's 2-pixel margins
-				const float width = TextWidth(tf);
-				if (fmt.IsObject() && room > 0.0f && width > room) {
-					fmt.SetMember("size", RE::GFxValue(std::floor((std::max)(a_size * room / width, a_size * 0.6))));
+				float       width = TextWidth(tf);
+				double      size = a_size;
+				double      spacing = a_spacing;
+				for (int pass = 0; pass < 2 && fmt.IsObject() && room > 0.0f && width > room; ++pass) {
+					const double scale = room / width;
+					size = (std::max)(std::floor(size * scale), std::ceil(a_size * 0.6));
+					spacing *= scale;
+					fmt.SetMember("size", RE::GFxValue(size));
+					if (a_spacing != 0.0) {
+						fmt.SetMember("letterSpacing", RE::GFxValue(spacing));
+					}
 					tf.Invoke("setTextFormat", nullptr, &fmt, 1);
+					width = TextWidth(tf);
 				}
 				return tf;
 			}

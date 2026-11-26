@@ -65,7 +65,7 @@ In `Data\SKSE\Plugins\CharSelect.ini`. Delete a line to go back to its default.
 | `bLobbyOnLoad` | `0` | `1` makes the main menu's Load button open the lobby. |
 | `bKeepCharacterAfterRaceMenu` | `1` | Keeps your saves under the same character when you change your look with RaceMenu during play. `0` is the game's own way: a new character every time. |
 | `iGamepadButtons` | `0` | Which controller buttons to show: `0` your controller's own, `1` always Xbox, `2` always PlayStation. Use `2` if your PlayStation controller shows Xbox buttons (Steam Input and DS4Windows make it look like an Xbox one). |
-| `sTextLanguage` | empty | The language of Character Select's own text, like `FRENCH` or `GERMAN`. Empty: the same as the game. |
+| `sTextLanguage` | empty | The language of Character Select's own text, like `FRENCH` or `GERMAN`. Empty: the same as the game. Russian, Japanese and Chinese only show properly when the game itself is in that language, as they need its fonts. |
 | `iLobbyHotkey` | `0x41` (F7) | The key that opens the lobby from the main menu. |
 | `bDebugLog` | `0` | `1` writes a detailed `CharSelect.log`, for reporting a problem. |
 | `sLobbyCell` | your installer choice | The lobby's location (a cell editor ID): `WhiterunBanneredMare`, `RiftenRaggedFlagon`, `SkyHavenTemple`, `HighHrothgarEntrance`, `SovngardeMeadHall`, or [your own](docs/CUSTOM_LOBBY.md). Several separated by commas: a different one at random each time the lobby opens. |

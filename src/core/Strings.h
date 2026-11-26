@@ -3,10 +3,10 @@
 // Every piece of text CharSelect shows in game, in English, and the
 // translations that replace it. Translations are files in the game's own
 // format, Interface\Translations\CharSelect_<LANGUAGE>.txt (UCS-2 LE with a
-// BOM, one "$Key<TAB>text" per line), like other mods' (SkyUI's), and the one
-// for the game's language (sLanguage) is used. Any string a file lacks stays
-// English. Text may have places for values, {0}, {1} and so on, which a
-// translation can put in any order.
+// BOM, one "$Key<TAB>text" per line), like other mods' (SkyUI's); the one for
+// sTextLanguage, or else the game's language (sLanguage), is used. Any string
+// a file lacks, or leaves empty, stays English. Text may have places for
+// values, {0}, {1} and so on, which a translation can put in any order.
 
 #include <array>
 #include <cstddef>

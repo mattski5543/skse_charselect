@@ -96,7 +96,7 @@ namespace charselect::strings
 			{ Str::kHotkeyName, "$CharSelect_HotkeyName", "the CharSelect hotkey (iLobbyHotkey)" },
 			{ Str::kLobbyCellFallback, "$CharSelect_LobbyCellFallback",
 				"The location set in CharSelect.ini (sLobbyCell = {0}) couldn't be loaded, so another one is shown. Check its spelling, and that the mod it comes from is installed." },
-			{ Str::kLayoutSaveFailed, "$CharSelect_LayoutSaveFailed", "Couldn't save the layout. Your changes are still there: try SAVE again. See CharSelect.log." },
+			{ Str::kLayoutSaveFailed, "$CharSelect_LayoutSaveFailed", "Couldn't save the layout. Your changes are still there: try SAVE & CLOSE again. See CharSelect.log." },
 			{ Str::kLayoutResetFailed, "$CharSelect_LayoutResetFailed", "Couldn't reset the layout. See CharSelect.log." },
 		} };
 
@@ -221,7 +221,10 @@ namespace charselect::strings
 			}
 			const auto key = Utf8(keyText);
 			if (const auto str = FindKey(key)) {
-				out._texts[static_cast<std::size_t>(*str)] = Utf8(line.substr(tab + 1));
+				// An emptied line stays English rather than a blank button.
+				if (const auto value = line.substr(tab + 1); !value.empty()) {
+					out._texts[static_cast<std::size_t>(*str)] = Utf8(value);
+				}
 			} else {
 				out._unknown.push_back(key);
 			}

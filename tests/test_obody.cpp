@@ -52,6 +52,7 @@ TEST_CASE("OBody's distribution keys are found in a saved look", "[obody]")
 	SECTION("malformed entries are skipped")
 	{
 		const json preset = { { "bodyMorphs", json::array({ 5, json::object(), { { "name", 3 } }, { { "name", "obody_processed" }, { "keys", "x" } },
+												   { { "name", "obody_processed2" }, { "keys", json::array({ { { "key", 0 } }, { { "key", json::array() } } }) } },
 												   { { "name", "obody_processed1" }, { "keys", json::array({ 1, { { "key", "OBody" } } }) } } }) } };
 		CHECK(DistributionKeys(preset) == std::vector<std::string>{ "obody_processed1" });
 		CHECK(DistributionKeys({ { "bodyMorphs", "x" } }).empty());
