@@ -22,6 +22,7 @@ namespace charselect::character
 	void OnLoaded(bool a_success);
 	void OnSaved(std::string_view a_saveName);
 
-	// A new game or the main menu: no character known.
+	// A new game or the main menu: no character known (a load already under
+	// way still sets one).
 	void Forget();
 }

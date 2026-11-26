@@ -25,8 +25,10 @@ namespace charselect::character
 			return parts ? std::optional(parts->characterId) : std::nullopt;
 		}
 
-		// The game's ID next to the one from save names, for the debug log.
-		// After a load the game's is 0 until the first save.
+		// The game's IDs next to the one from save names, for the debug log.
+		// After a load the game's is 0 until the first save. Its display ID
+		// (which the Load menu may list saves by) is only logged, never
+		// written: to see whether RaceMenu's name handler changes it too.
 		void LogIds(std::string_view a_when)
 		{
 			if (!spdlog::should_log(spdlog::level::debug)) {
@@ -38,8 +40,8 @@ namespace charselect::character
 				std::scoped_lock lock(g_lock);
 				known = g_known;
 			}
-			logger::debug("Character: {}: character {} (from save names), game's ID {}", a_when, known ? FormatCharacterId(*known) : "none",
-				manager ? FormatCharacterId(manager->currentCharacterID) : "-");
+			logger::debug("Character: {}: character {} (from save names), game's ID {}, display ID {}", a_when, known ? FormatCharacterId(*known) : "none",
+				manager ? FormatCharacterId(manager->currentCharacterID) : "-", manager ? FormatCharacterId(manager->displayCharacterID) : "-");
 		}
 
 		// The save manager listens for RaceMenu's name being confirmed (as
@@ -55,7 +57,7 @@ namespace charselect::character
 			RE::BSTEventSource<RE::RaceSexMenuEvent::NameChangedEvent>*);
 		NameChanged g_nameChanged{ nullptr };
 
-		void KeepId(RE::BGSSaveLoadManager& a_manager, std::uint32_t a_before)
+		void KeepId(RE::BGSSaveLoadManager& a_manager, std::uint32_t a_before, std::uint32_t a_displayBefore)
 		{
 			const auto                   after = a_manager.currentCharacterID;
 			std::optional<std::uint32_t> known;
@@ -63,7 +65,8 @@ namespace charselect::character
 				std::scoped_lock lock(g_lock);
 				known = g_known;
 			}
-			logger::debug("Character: RaceMenu's name confirmed: game's ID {} -> {}, character {}", FormatCharacterId(a_before), FormatCharacterId(after),
+			logger::debug("Character: RaceMenu's name confirmed: game's ID {} -> {}, display ID {} -> {}, character {}", FormatCharacterId(a_before),
+				FormatCharacterId(after), FormatCharacterId(a_displayBefore), FormatCharacterId(a_manager.displayCharacterID),
 				known ? FormatCharacterId(*known) : "none");
 			const auto keep = IdToKeep(config::Get().keepCharacterAfterRaceMenu, lobby::GetState() == lobby::State::kIdle, known, a_before, after);
 			if (!keep) {
@@ -79,9 +82,10 @@ namespace charselect::character
 		{
 			auto*      manager = RE::BGSSaveLoadManager::GetSingleton();
 			const auto before = manager ? manager->currentCharacterID : 0;
+			const auto displayBefore = manager ? manager->displayCharacterID : 0;
 			const auto result = g_nameChanged(a_sink, a_event, a_source);
 			if (manager) {
-				Guarded("Character ID", [&]() { KeepId(*manager, before); });
+				Guarded("Character ID", [&]() { KeepId(*manager, before, displayBefore); });
 			}
 			return result;
 		}
@@ -104,11 +108,15 @@ namespace charselect::character
 
 	void OnLoaded(bool a_success)
 	{
-		if (a_success) {
+		{
+			// A failed load may leave the game where the character before it
+			// isn't the one in play any more (the half-loaded world of the
+			// save that failed), so none is known until the next load or save.
 			std::scoped_lock lock(g_lock);
-			g_known = std::exchange(g_loading, std::nullopt);
+			g_known = a_success ? g_loading : std::nullopt;
+			g_loading.reset();
 		}
-		LogIds("loaded");
+		LogIds(a_success ? "loaded" : "load failed");
 	}
 
 	void OnSaved(std::string_view a_saveName)
@@ -122,8 +130,10 @@ namespace charselect::character
 
 	void Forget()
 	{
+		// Not the save loading: the main menu's event is handled as a queued
+		// task, which can run after a load has started (a mod that loads a
+		// save at startup), and that load still sets the character.
 		std::scoped_lock lock(g_lock);
 		g_known.reset();
-		g_loading.reset();
 	}
 }
