@@ -119,7 +119,7 @@ If something looks wrong only after using the lobby, and not when you load the s
 - **Enter doesn't show the "missing content" warning.** If you've removed mods since you last played a character, load them with the standard **Load** menu instead.
 - **Location overhauls can move furniture around**, so a character might stand instead of sit. Fix it with F8.
 - **Script errors from other mods at startup are normal.** They're setting up in the lobby's game and may complain in the Papyrus log.
-- **Not tested yet:** Mod Organizer 2, other main menu mods, ultrawide screens.
+- **Not tested yet:** Mod Organizer 2, other main menu mods.
 
 ## Translating
 
