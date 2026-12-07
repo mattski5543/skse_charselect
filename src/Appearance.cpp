@@ -125,6 +125,11 @@ namespace charselect::appearance
 		}
 	}
 
+	bool IsBeastForm(const RE::TESRace* a_race)
+	{
+		return a_race && !a_race->data.flags.all(RE::RACE_DATA::Flag::kFaceGenHead);
+	}
+
 	// RaceMenu's ApplyPresetData applies only parts flagged for the record's
 	// sex whose valid-race list holds the record's race.
 	std::string WhySkipped(const RE::BGSHeadPart* a_part, const RE::TESNPC* a_npc)

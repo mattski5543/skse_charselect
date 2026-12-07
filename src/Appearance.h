@@ -37,6 +37,12 @@ namespace charselect::appearance
 	};
 	SavedBody SavedBodyMorphs(std::uint32_t a_characterId);
 
+	// A race with no face of its own (no FaceGen head): the forms a character
+	// takes for a while, such as the werewolf, werebear and Vampire Lord.
+	// RaceMenu has no look to record or rebuild for them. Every playable race
+	// has a face, and so do the vampire races.
+	bool IsBeastForm(const RE::TESRace* a_race);
+
 	// Why RaceMenu's preset loading would leave a_part off a_npc ("" if it
 	// applies it): not flagged for the record's sex, or the record's race
 	// isn't in its valid-race list.

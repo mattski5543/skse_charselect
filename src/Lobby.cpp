@@ -637,6 +637,10 @@ namespace charselect::lobby
 					missing = std::format("no RaceMenu preset at {}", paths::ForLog(paths::PresetPath(character.characterId)));
 				} else if (race = dh ? dh->LookupForm<RE::TESRace>(data->race.localId, text::FromUtf8(data->race.plugin)) : nullptr; !race) {
 					missing = std::format("race {}:{:08X} not loaded", data->race.plugin, data->race.localId);
+				} else if (appearance::IsBeastForm(race)) {
+					// Recorded by an older version, which saved a beast form's look.
+					missing = std::format("look recorded in a beast form ({}); saving in their own form records it again", race->formEditorID.c_str());
+					race = nullptr;
 				}
 
 				Slot slot;

@@ -340,6 +340,19 @@ namespace charselect::sidecar
 				return;
 			}
 
+			// In a beast form (a werewolf, a Vampire Lord) the character keeps
+			// the look recorded before it: they change back, and the lobby
+			// can't build them as the beast.
+			if (auto* race = player->GetRace(); appearance::IsBeastForm(race)) {
+				{
+					std::scoped_lock lock(g_lock);
+					g_exports.OnSave(parts->characterId);
+				}
+				logger::info("Sidecar: {} '{}' is in a beast form ({}) on {}; keeping the look recorded before",
+					FormatCharacterId(parts->characterId), text::ToUtf8(player->GetName() ? player->GetName() : ""), race->formEditorID.c_str(), a_why);
+				return;
+			}
+
 			const auto start = std::chrono::steady_clock::now();
 			Sidecar s;
 			s.characterId = parts->characterId;
