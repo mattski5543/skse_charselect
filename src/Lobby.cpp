@@ -174,16 +174,39 @@ namespace charselect::lobby
 			std::to_underlying(RE::UserEvents::USER_EVENT_FLAG::kMainFour) | std::to_underlying(RE::UserEvents::USER_EVENT_FLAG::kWheelZoom) |
 			std::to_underlying(RE::UserEvents::USER_EVENT_FLAG::kJumping) | std::to_underlying(RE::UserEvents::USER_EVENT_FLAG::kVATS));
 		bool g_controlsBlocked{ false };
+		int  g_controlsReblocked{ 0 };  // times they were found on again, this lobby
 
+		// Checked against the game every time, not only the first: the
+		// lobby's new game can turn them back on after we turned them off,
+		// and so can a mod (Game.EnablePlayerControls). Some mods wait for
+		// them to be on to start their new-game setup (Choose Your Starting
+		// Skills opened its menu over the lobby).
 		void BlockControls(bool a_block)
 		{
 			auto* controls = RE::ControlMap::GetSingleton();
-			if (!controls || a_block == g_controlsBlocked) {
+			if (!controls) {
 				return;
 			}
-			controls->ToggleControls(kLobbyControls, !a_block, false);
-			g_controlsBlocked = a_block;
-			logger::info("Lobby: player controls {}", a_block ? "disabled" : "enabled again");
+			if (a_block) {
+				const bool on = controls->GetRuntimeData().enabledControls.any(kLobbyControls);
+				if (on) {
+					controls->ToggleControls(kLobbyControls, false, false);
+				}
+				if (!std::exchange(g_controlsBlocked, true)) {
+					g_controlsReblocked = 0;
+					logger::info("Lobby: player controls disabled");
+				} else if (on) {
+					// Info the first time in a lobby, then debug: a mod could do it over and over.
+					if (g_controlsReblocked++ == 0) {
+						logger::info("Lobby: player controls were on again; disabled them again");
+					} else {
+						logger::debug("Lobby: player controls were on again ({} times); disabled them again", g_controlsReblocked);
+					}
+				}
+			} else if (std::exchange(g_controlsBlocked, false)) {
+				controls->ToggleControls(kLobbyControls, true, false);
+				logger::info("Lobby: player controls enabled again");
+			}
 		}
 
 		// The lobby's player stands where the camera is, and the layout editor
@@ -1701,6 +1724,7 @@ namespace charselect::lobby
 			}
 			HideOtherActors();
 			KeepOverlaysHidden();
+			BlockControls(true);
 			RunAfter(kSlowSweepInterval, [a_ticket]() { SlowSweep(a_ticket); });
 		}
 
