@@ -52,7 +52,7 @@ An SKSE plugin that swaps Skyrim's main menu for a lobby with the characters fro
 
 The controller buttons are Xbox's (A, B, X); a PlayStation controller shows cross, circle and square in the same places (see `iGamepadButtons`).
 
-**Layout editor:** press F8 in the lobby. Pick the camera or a character from the list (or click one), then move with the arrows or WASD, turn with Q/E, raise or lower with R/F, and tilt the camera with T/G. Hold a key to keep going. Characters also get a pose for when they're idle, one for when they're selected, and a seat. **Save & close** (Enter or F8) keeps it, **Cancel** (Esc) throws it away, **Reset to default** goes back to the built-in layout. Your layout is saved in `Documents\My Games\Skyrim Special Edition\SKSE\CharSelect\Layout.ini`.
+**Layout editor:** press F8 in the lobby. Pick the camera or a character from the list (or click one), then move with the arrows or WASD, turn with Q/E, raise or lower with R/F, and tilt the camera with T/G. Hold a key to keep going. Characters also get a pose for when they're idle, one for when they're selected, and a seat, and their headwear can be shown or hidden. **Save & close** (Enter or F8) keeps it, **Cancel** (Esc) throws it away, **Reset to default** goes back to the built-in layout. Your layout is saved in `Documents\My Games\Skyrim Special Edition\SKSE\CharSelect\Layout.ini`. What a character wears is saved for that character, not the location, in `...\SKSE\CharSelect\Outfits\`.
 
 ## Settings
 
@@ -72,6 +72,7 @@ In `Data\SKSE\Plugins\CharSelect.ini`. Delete a line to go back to its default.
 | `sFallbackCell` | `qasmoke` | Used if `sLobbyCell` can't be loaded (a typo, or its mod isn't installed). You get a message when that happens. |
 | `iMaxCharacters` | `5` | How many characters to show, 1 to 9, most recently played first. |
 | `sStandInOutfit` | black hood, robes, boots | What the stand-in wears for characters that haven't been recorded yet. |
+| `bHideHeadwear` | `0` | `1` takes off helmets, hoods and circlets in the lobby, so faces show. The layout editor can change it for each character. |
 
 Each location has a layout for where the camera and characters go (`CharSelectLayouts.ini`, plus anything you change with F8). A location without one puts the camera wherever the game drops you, with the characters lined up in front of it, ready for F8.
 

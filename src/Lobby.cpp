@@ -7,6 +7,7 @@
 #include "Config.h"
 #include "Papyrus.h"
 #include "Layout.h"
+#include "Outfits.h"
 #include "Paths.h"
 #include "Poses.h"
 #include "ResetGuard.h"
@@ -74,6 +75,12 @@ namespace charselect::lobby
 			std::optional<std::string> editedPose;
 			std::optional<std::string> editedSelect;     // "none": stays in the rest pose
 			std::optional<std::string> editedFurniture;  // a layout::FormatRef value, or "none"
+			// What they wear (core/Outfit.h): the outfit file's choice, the
+			// editor's unsaved one over it, and what was put on them (none
+			// until their 3D loaded and they were dressed).
+			outfit::Outfit                               outfit;
+			std::optional<outfit::Outfit>                editedOutfit;
+			std::optional<std::vector<sidecar::FormRef>> dressed;
 		};
 
 		struct Stage
@@ -693,6 +700,14 @@ namespace charselect::lobby
 				}
 				slot.data.characterId = character.characterId;
 				slot.data.name = latest.header.playerName;
+				if (!slot.placeholder) {
+					slot.outfit = outfits::Read(character.characterId);
+					if (!slot.outfit.Empty()) {
+						logger::info("Lobby:     outfit: {}; hidden slots: {}",
+							slot.outfit.items ? std::format("{} items of its own", slot.outfit.items->size()) : std::string("as saved"),
+							outfit::HiddenNames(outfit::HiddenSlots(slot.outfit, config::Get().hideHeadwear)));
+					}
+				}
 				slots.push_back(std::move(slot));
 			}
 			return slots;
@@ -783,22 +798,81 @@ namespace charselect::lobby
 #pragma pop_macro("GetObject")
 		}
 
-		std::size_t EquipWorn(RE::Actor* a_actor, const Slot& a_slot)
+		RE::TESBoundObject* LookupItem(const sidecar::FormRef& a_item)
 		{
-			auto*       dh = RE::TESDataHandler::GetSingleton();
-			auto*       equip = RE::ActorEquipManager::GetSingleton();
-			std::size_t equipped = 0;
-			for (const auto& item : a_slot.data.worn) {
-				auto* form = dh ? dh->LookupForm(item.localId, text::FromUtf8(item.plugin)) : nullptr;
-				auto* bound = form ? form->As<RE::TESBoundObject>() : nullptr;
-				if (!bound) {
-					logger::info("Lobby:     skip '{}' ({}:{:08X}) - plugin or form not loaded", item.name, item.plugin, item.localId);
-					continue;
+			auto* dh = RE::TESDataHandler::GetSingleton();
+			auto* form = dh ? dh->LookupForm(a_item.localId, text::FromUtf8(a_item.plugin)) : nullptr;
+			return form ? form->As<RE::TESBoundObject>() : nullptr;
+		}
+
+		// The body slots an item covers (core/Outfit.h's slot mask); 0 for
+		// anything that isn't armour or clothing, like a weapon.
+		std::uint32_t SlotsOf(const sidecar::FormRef& a_item)
+		{
+			auto* item = LookupItem(a_item);
+			auto* armor = item ? item->As<RE::TESObjectARMO>() : nullptr;
+			return armor ? armor->GetSlotMask().underlying() : 0;
+		}
+
+		// The slot's outfit: the editor's unsaved choice, or the file's.
+		const outfit::Outfit& CurrentOutfit(const Slot& a_slot)
+		{
+			return a_slot.editedOutfit ? *a_slot.editedOutfit : a_slot.outfit;
+		}
+
+		// What the slot wears: a placeholder its stand-in outfit, anyone else
+		// what their outfit says (core/Outfit.h).
+		std::vector<sidecar::FormRef> WornFor(const Slot& a_slot)
+		{
+			if (a_slot.placeholder) {
+				return a_slot.data.worn;
+			}
+			const auto&                   chosen = CurrentOutfit(a_slot);
+			const auto                    hidden = outfit::HiddenSlots(chosen, config::Get().hideHeadwear);
+			std::vector<sidecar::FormRef> leftOut;
+			auto                          wear = outfit::Dress(a_slot.data.worn, chosen, hidden, SlotsOf, &leftOut);
+			for (const auto& item : leftOut) {
+				logger::debug("Lobby:     left off '{}' ({}:{:08X}): covers a hidden slot ({})", item.name, item.plugin, item.localId,
+					outfit::HiddenNames(hidden));
+			}
+			return wear;
+		}
+
+		// Puts one item on a lobby character, from nothing: the lobby's game
+		// is thrown away, so they needn't own it. False if it isn't loaded.
+		bool EquipItem(RE::Actor* a_actor, const sidecar::FormRef& a_item)
+		{
+			auto* bound = LookupItem(a_item);
+			if (!bound) {
+				logger::info("Lobby:     skip '{}' ({}:{:08X}) - plugin or form not loaded", a_item.name, a_item.plugin, a_item.localId);
+				return false;
+			}
+			// One per entry: a pair of the same weapon is listed once per hand.
+			a_actor->AddObjectToContainer(bound, nullptr, 1, nullptr);
+			RE::ActorEquipManager::GetSingleton()->EquipObject(a_actor, bound, nullptr, 1, HandSlot(a_item.hand), false, true, false, true);
+			return true;
+		}
+
+		// Takes one item EquipItem put on off again, and out of their inventory.
+		void UnequipItem(RE::Actor* a_actor, const sidecar::FormRef& a_item)
+		{
+			if (auto* bound = LookupItem(a_item)) {
+				RE::ActorEquipManager::GetSingleton()->UnequipObject(a_actor, bound, nullptr, 1, HandSlot(a_item.hand), false, true, false, true);
+				a_actor->RemoveItem(bound, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+			}
+		}
+
+		// Dresses a character whose 3D just loaded in a_wear (WornFor), and
+		// gives them their spells in hand; returns how many items went on.
+		std::size_t EquipWorn(RE::Actor* a_actor, Slot& a_slot, const std::vector<sidecar::FormRef>& a_wear)
+		{
+			auto* dh = RE::TESDataHandler::GetSingleton();
+			auto* equip = RE::ActorEquipManager::GetSingleton();
+			auto& dressed = a_slot.dressed.emplace();
+			for (const auto& item : a_wear) {
+				if (EquipItem(a_actor, item)) {
+					dressed.push_back(item);
 				}
-				// One per entry: a pair of the same weapon is listed once per hand.
-				a_actor->AddObjectToContainer(bound, nullptr, 1, nullptr);
-				equip->EquipObject(a_actor, bound, nullptr, 1, HandSlot(item.hand), false, true, false, true);
-				++equipped;
 			}
 			// Spells in hand show when the select pose draws weapons
 			// (DrawWeaponMagicHands). Added to this lobby actor only.
@@ -812,7 +886,7 @@ namespace charselect::lobby
 				equip->EquipSpell(a_actor, spell, HandSlot(item.hand));
 				logger::debug("Lobby:     spell '{}' in the {} hand", item.name, item.hand);
 			}
-			return equipped;
+			return dressed.size();
 		}
 
 		void PlaceSlot(RE::Actor* a_actor, const Slot& a_slot)
@@ -1280,8 +1354,9 @@ namespace charselect::lobby
 				return;
 			}
 			PlaceSlot(actor, slot);
-			const auto equipped = EquipWorn(actor, slot);
-			logger::debug("Lobby: slot {} 3D loaded; equipped {}/{} worn items", a_index + 1, equipped, slot.data.worn.size());
+			const auto wear = WornFor(slot);
+			const auto equipped = EquipWorn(actor, slot, wear);
+			logger::debug("Lobby: slot {} 3D loaded; equipped {}/{} items", a_index + 1, equipped, wear.size());
 			RunAfter(kFreezeDelay, [a_generation, a_index]() { FreezeSlot(a_generation, a_index); });
 		}
 
@@ -2581,10 +2656,50 @@ namespace charselect::lobby
 				if (needsSeat(slot.rest) || (slot.select && needsSeat(*slot.select))) {
 					t.poseNote = strings::Get(strings::Str::kPoseNeedsSeat);
 				}
+				if (!slot.placeholder) {
+					t.dressable = true;
+					const bool hidden = (outfit::HiddenSlots(CurrentOutfit(slot), config::Get().hideHeadwear) & outfit::kHeadwear) == outfit::kHeadwear;
+					t.headwear = strings::Get(hidden ? strings::Str::kHidden : strings::Str::kShown);
+				}
 				targets.push_back(std::move(t));
 			}
 			std::scoped_lock lock(g_lock);
 			g_editTargets = std::move(targets);
+		}
+
+		// Dresses slot a_index as its (edited) outfit says, live: off with
+		// what it no longer wears, on with what it doesn't wear yet. A
+		// character not dressed yet gets the same outfit as its 3D loads.
+		void Redress(std::size_t a_index)
+		{
+			auto& slot = g_slots[a_index];
+			auto  ref = slot.view.ref.get();
+			auto* actor = ref ? ref->As<RE::Actor>() : nullptr;
+			if (!actor || !slot.dressed) {
+				return;
+			}
+			const auto                    wear = WornFor(slot);
+			std::vector<sidecar::FormRef> dressed;
+			std::size_t                   off = 0, on = 0;
+			for (const auto& item : *slot.dressed) {
+				if (std::ranges::find(wear, item) == wear.end()) {
+					UnequipItem(actor, item);
+					++off;
+				} else {
+					dressed.push_back(item);
+				}
+			}
+			for (const auto& item : wear) {
+				if (std::ranges::find(*slot.dressed, item) == slot.dressed->end() && EquipItem(actor, item)) {
+					dressed.push_back(item);
+					++on;
+				}
+			}
+			slot.dressed = std::move(dressed);
+			if (off + on > 0) {
+				UpdateBodyMorphs(actor);  // the pieces put on take the body's shape
+			}
+			logger::debug("Lobby: slot {} redressed: {} off, {} on", a_index + 1, off, on);
 		}
 
 		// Puts slot a_index where its (edited) spot says, live.
@@ -2631,6 +2746,23 @@ namespace charselect::lobby
 		// pending, so a second SAVE writes them.
 		bool SaveEdits()
 		{
+			// Outfits go to each character's own file, not the layout.
+			for (auto& slot : g_slots) {
+				if (!slot.editedOutfit) {
+					continue;
+				}
+				if (*slot.editedOutfit != slot.outfit) {
+					if (!outfits::Write(slot.data.characterId, *slot.editedOutfit)) {
+						return false;
+					}
+					logger::info("Lobby: editor saved the outfit of {} '{}': {}; hidden slots: {}", FormatCharacterId(slot.data.characterId), slot.data.name,
+						slot.editedOutfit->items ? std::format("{} items of its own", slot.editedOutfit->items->size()) : std::string("as saved"),
+						outfit::HiddenNames(outfit::HiddenSlots(*slot.editedOutfit, config::Get().hideHeadwear)));
+					slot.outfit = *slot.editedOutfit;
+				}
+				slot.editedOutfit.reset();
+			}
+
 			const auto       cell = LayoutKey();
 			layout::Changes changes;
 			if (g_cameraEdited) {
@@ -2674,11 +2806,16 @@ namespace charselect::lobby
 		void ForgetEdits()
 		{
 			g_cameraEdited = false;
-			for (auto& slot : g_slots) {
+			for (std::size_t i = 0; i < g_slots.size(); ++i) {
+				auto& slot = g_slots[i];
 				slot.edited = false;
 				slot.editedPose.reset();
 				slot.editedSelect.reset();
 				slot.editedFurniture.reset();
+				if (slot.editedOutfit) {
+					slot.editedOutfit.reset();
+					Redress(i);  // back in what their file says
+				}
 			}
 		}
 
@@ -2840,6 +2977,27 @@ namespace charselect::lobby
 		}
 		const auto index = a_target - 1;
 		auto&      slot = g_slots[index];
+		if (a_field == EditField::kHeadwear) {
+			if (slot.placeholder) {
+				return;
+			}
+			// Shown or hidden, the other way round from now. Back to the
+			// INI's default is no choice at all, so the file isn't written.
+			const bool hideHeadwear = config::Get().hideHeadwear;
+			auto       edited = CurrentOutfit(slot);
+			const auto now = outfit::HiddenSlots(edited, hideHeadwear);
+			const bool hide = (now & outfit::kHeadwear) != outfit::kHeadwear;
+			edited.hide = hide ? (now | outfit::kHeadwear) : (now & ~outfit::kHeadwear);
+			if (!slot.outfit.hide && *edited.hide == outfit::HiddenSlots({}, hideHeadwear)) {
+				edited.hide.reset();
+			}
+			slot.editedOutfit = std::move(edited);
+			logger::info("Lobby: editor set slot{} headwear = {}", index + 1, hide ? "hidden" : "shown");
+			Redress(index);
+			PlaceLight(index);
+			RefreshEditTargets();
+			return;
+		}
 		// a_pos -1: not in the list (a custom INI value); start at an end.
 		const auto step = [a_dir](int a_pos, int a_count) { return geometry::CycleStep(a_pos, a_count, a_dir); };
 		const char* field = "pose";

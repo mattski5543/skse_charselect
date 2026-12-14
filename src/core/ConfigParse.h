@@ -33,6 +33,9 @@ namespace charselect::config
 		// mods change combined ones: WACCF takes the hood off Hooded Monk
 		// Robes.
 		std::vector<std::string> standInOutfit{ "0x000C5D10|Skyrim.esm", "0x000C5D11|Skyrim.esm", "0x000C5D12|Skyrim.esm" };
+		// Characters are dressed without helmets, hoods and circlets, unless
+		// their own outfit (the layout editor's HEADWEAR) says otherwise.
+		bool hideHeadwear{ false };
 	};
 
 	// What parsing found worth logging, ready to log as is.

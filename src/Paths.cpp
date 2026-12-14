@@ -49,6 +49,15 @@ namespace charselect::paths
 		return *skseDir / "CharSelect" / "Characters" / std::format("{}.json", FormatCharacterId(a_characterId));
 	}
 
+	std::optional<std::filesystem::path> OutfitPath(std::uint32_t a_characterId)
+	{
+		auto skseDir = logger::log_directory();
+		if (!skseDir) {
+			return std::nullopt;
+		}
+		return *skseDir / "CharSelect" / "Outfits" / std::format("{}.json", FormatCharacterId(a_characterId));
+	}
+
 	std::string PresetName(std::uint32_t a_characterId)
 	{
 		return std::format("{}{}", kPresetPrefix, FormatCharacterId(a_characterId));

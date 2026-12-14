@@ -71,6 +71,7 @@ TEST_CASE("The shipped CharSelect.ini parses cleanly and matches the built-in de
 	CHECK(s.fallbackCell == d.fallbackCell);
 	CHECK(s.maxCharacters == d.maxCharacters);
 	CHECK(s.standInOutfit == d.standInOutfit);
+	CHECK(s.hideHeadwear == d.hideHeadwear);
 }
 
 TEST_CASE("sTextLanguage takes a language's name, in any case", "[config]")

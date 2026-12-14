@@ -99,6 +99,8 @@ namespace charselect::config
 					a_settings.maxCharacters = static_cast<std::size_t>(std::clamp(std::stol(value), 1L, 9L));  // stoul would wrap a negative
 				} else if (id == "lobby.sstandinoutfit") {
 					a_settings.standInOutfit = SplitList(value);
+				} else if (id == "lobby.bhideheadwear") {
+					a_settings.hideHeadwear = ParseBool(value);
 				} else {
 					a_log.warnings.push_back(std::format("Config: unknown key [{}] {}", section, key));
 				}

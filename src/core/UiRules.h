@@ -59,10 +59,10 @@ namespace charselect::ui
 		static constexpr float kTightStep = 20.0f;   // the least, for many characters
 		static constexpr float kMargin = 12.0f;      // left free at the screen's bottom
 		// The panel under the list at its tallest (SelectMenu.cpp, BuildEdit):
-		// rule and details 50, pose pickers and a note 106, the move pad 70
-		// above its centre and 102 below it to the save button, then the save,
-		// cancel and reset buttons 66.
-		static constexpr float kBelow = 394.0f;
+		// rule and details 50, pose and outfit pickers and a note 134, the
+		// move pad 70 above its centre and 102 below it to the save button,
+		// then the save, cancel and reset buttons 66.
+		static constexpr float kBelow = 422.0f;
 	};
 
 	// The step between the editor list's a_rows rows: roomy when it fits,

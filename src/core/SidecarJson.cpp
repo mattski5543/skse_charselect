@@ -10,37 +10,34 @@
 
 namespace charselect::sidecar
 {
-	namespace
+	using json = nlohmann::json;
+
+	json ToJson(const FormRef& a_ref)
 	{
-		using json = nlohmann::json;
-
-		json ToJson(const FormRef& a_ref)
-		{
-			json j = { { "plugin", a_ref.plugin }, { "formId", std::format("{:08X}", a_ref.localId) }, { "name", a_ref.name } };
-			if (!a_ref.hand.empty()) {
-				j["hand"] = a_ref.hand;
-			}
-			return j;
+		json j = { { "plugin", a_ref.plugin }, { "formId", std::format("{:08X}", a_ref.localId) }, { "name", a_ref.name } };
+		if (!a_ref.hand.empty()) {
+			j["hand"] = a_ref.hand;
 		}
+		return j;
+	}
 
-		FormRef FormRefFromJson(const json& a_j)
-		{
-			FormRef ref;
-			ref.plugin = a_j.value("plugin", "");
-			ref.localId = static_cast<std::uint32_t>(std::stoul(a_j.value("formId", "0"), nullptr, 16));
-			ref.name = a_j.value("name", "");
-			ref.hand = a_j.value("hand", "");
-			return ref;
-		}
+	FormRef FormRefFromJson(const json& a_j)
+	{
+		FormRef ref;
+		ref.plugin = a_j.value("plugin", "");
+		ref.localId = static_cast<std::uint32_t>(std::stoul(a_j.value("formId", "0"), nullptr, 16));
+		ref.name = a_j.value("name", "");
+		ref.hand = a_j.value("hand", "");
+		return ref;
+	}
 
-		json ToJson(const std::vector<FormRef>& a_refs)
-		{
-			json out = json::array();
-			for (const auto& r : a_refs) {
-				out.push_back(ToJson(r));
-			}
-			return out;
+	json ToJson(const std::vector<FormRef>& a_refs)
+	{
+		json out = json::array();
+		for (const auto& r : a_refs) {
+			out.push_back(ToJson(r));
 		}
+		return out;
 	}
 
 	json ToJson(const Sidecar& a_s)

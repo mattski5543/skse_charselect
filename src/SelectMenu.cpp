@@ -886,7 +886,7 @@ namespace charselect
 				}
 			}
 
-			// Pose pickers: < value > rows for a character.
+			// Pose and outfit pickers: < value > rows for a character.
 			if (target && !camera) {
 				y += 6;
 				int        textDepth = 60;
@@ -902,6 +902,9 @@ namespace charselect
 				picker("rest", Get(Str::kEditPose), target->rest, lobby::EditField::kRest);
 				picker("select", Get(Str::kEditSelected), target->select, lobby::EditField::kSelect);
 				picker("seat", Get(Str::kEditSeat), target->seat, lobby::EditField::kSeat);
+				if (target->dressable) {
+					picker("headwear", Get(Str::kEditHeadwear), target->headwear, lobby::EditField::kHeadwear);
+				}
 				if (!target->poseNote.empty()) {
 					a_ui.Text(panel, "poseNote", textDepth++, x, y, w, 20, target->poseNote, 11, kDim, "left");
 					y += 16;

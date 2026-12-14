@@ -40,6 +40,12 @@ namespace charselect::sidecar
 		bool operator==(const Sidecar&) const = default;
 	};
 
+	// One item or a list of them, as the sidecar writes them (the outfit
+	// file uses the same). FormRefFromJson throws on a malformed form ID.
+	[[nodiscard]] nlohmann::json ToJson(const FormRef& a_ref);
+	[[nodiscard]] nlohmann::json ToJson(const std::vector<FormRef>& a_refs);
+	[[nodiscard]] FormRef        FormRefFromJson(const nlohmann::json& a_json);
+
 	[[nodiscard]] nlohmann::json ToJson(const Sidecar& a_sidecar);
 	// Missing fields keep their defaults. Throws (nlohmann::json::exception
 	// or std::exception) on malformed values.

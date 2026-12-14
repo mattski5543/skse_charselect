@@ -97,6 +97,9 @@ namespace charselect::lobby
 		std::string select;    // "draw weapon", "same as at rest"
 		std::string seat;      // "Bench", "none", ...
 		std::string poseNote;  // e.g. a seated pose with no seat
+		// What they wear; not for a placeholder, which has no outfit.
+		bool        dressable{ false };
+		std::string headwear;  // "shown" or "hidden"
 
 		bool operator==(const EditTarget&) const = default;
 	};
@@ -105,6 +108,7 @@ namespace charselect::lobby
 		kRest,
 		kSelect,
 		kSeat,
+		kHeadwear,
 	};
 	[[nodiscard]] bool                    IsRevealed();  // the select screen has replaced the splash
 	[[nodiscard]] bool                    IsEditorOpen();
@@ -115,8 +119,9 @@ namespace charselect::lobby
 	// camera, right is screen-right. Turn and tilt in radians (tilt: camera only).
 	void EditNudge(std::size_t a_target, float a_forward, float a_right, float a_up, float a_turn, float a_tilt);
 	void EditFocus(std::size_t a_target);  // the light follows the character being edited
-	// Steps a character's rest pose, select pose or seat (a_dir +1/-1),
-	// applied live and saved with the rest of the panel's changes.
+	// Steps a character's rest pose, select pose or seat, or shows or hides
+	// their headwear (a_dir +1/-1), applied live and saved with the rest of
+	// the panel's changes (headwear to their outfit file, not the layout).
 	void EditCycle(std::size_t a_target, EditField a_field, int a_dir);
 	void EditResetCell();                  // back to the built-in layout for this cell
 

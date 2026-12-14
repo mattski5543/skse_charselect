@@ -13,6 +13,9 @@ namespace charselect::paths
 
 	// Our own data: Documents\...\SKSE\CharSelect\Characters\<ID>.json
 	std::optional<std::filesystem::path> SidecarPath(std::uint32_t a_characterId);
+	// What they wear in the lobby, chosen in the layout editor:
+	// Documents\...\SKSE\CharSelect\Outfits\<ID>.json
+	std::optional<std::filesystem::path> OutfitPath(std::uint32_t a_characterId);
 
 	// RaceMenu preset name and its file, where CharGen.LoadCharacterEx reads
 	// it: Data\SKSE\Plugins\CharGen\Exported\<name>.jslot, relative to the game
