@@ -58,11 +58,15 @@ namespace charselect::outfit
 	[[nodiscard]] std::uint32_t HiddenSlots(const Outfit& a_outfit, bool a_hideHeadwear);
 	// The hidden slots by name, for the log ("head"), or "none".
 	[[nodiscard]] std::string HiddenNames(std::uint32_t a_hidden);
+	// The outfit for the log: "as saved; hidden slots: head".
+	[[nodiscard]] std::string Describe(const Outfit& a_outfit, bool a_hideHeadwear);
 
 	// What the character wears: the outfit's items, or the saved ones,
-	// without any piece covering a hidden slot. a_slotsOf gives an item's
-	// slot mask (0 for anything not worn on the body, like a weapon, which
-	// is never left out). The left-out pieces go to a_leftOut if given.
+	// without any piece covering a hidden slot. A piece covering the body
+	// (slot 32) stays on all the same, so a hooded robe isn't left out with
+	// the headwear. a_slotsOf gives an item's slot mask (0 for anything not
+	// worn on the body, like a weapon, which is never left out). The
+	// left-out pieces go to a_leftOut if given.
 	[[nodiscard]] std::vector<FormRef> Dress(const std::vector<FormRef>& a_saved, const Outfit& a_outfit, std::uint32_t a_hidden,
 		const std::function<std::uint32_t(const FormRef&)>& a_slotsOf, std::vector<FormRef>* a_leftOut = nullptr);
 }

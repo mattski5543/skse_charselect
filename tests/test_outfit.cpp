@@ -88,6 +88,23 @@ TEST_CASE("An outfit's own items replace the saved ones, hidden slots still left
 	CHECK(Dress(kSaved, naked, 0, SlotsOf).empty());
 }
 
+TEST_CASE("A hooded robe stays on with the headwear hidden", "[outfit]")
+{
+	const FormRef robe{ "Skyrim.esm", 0x10D2B4, "Hooded Robes", "" };
+	const auto    slotsOf = [&](const FormRef& a_item) { return a_item == robe ? SlotBit(31) | SlotBit(32) : SlotsOf(a_item); };
+	CHECK(Dress({ kHood, robe, kBoots }, {}, kHeadwear, slotsOf) == std::vector{ robe, kBoots });
+}
+
+TEST_CASE("The outfit for the log", "[outfit]")
+{
+	CHECK(Describe({}, false) == "as saved; hidden slots: none");
+	CHECK(Describe({}, true) == "as saved; hidden slots: head");
+	Outfit own;
+	own.items = std::vector{ kHood, kBoots };
+	own.hide = 0;
+	CHECK(Describe(own, true) == "2 items of its own; hidden slots: none");
+}
+
 TEST_CASE("Weapons are never left out", "[outfit]")
 {
 	CHECK(Dress({ kSword }, {}, ~0u, SlotsOf) == std::vector{ kSword });

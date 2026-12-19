@@ -703,9 +703,7 @@ namespace charselect::lobby
 				if (!slot.placeholder) {
 					slot.outfit = outfits::Read(character.characterId);
 					if (!slot.outfit.Empty()) {
-						logger::info("Lobby:     outfit: {}; hidden slots: {}",
-							slot.outfit.items ? std::format("{} items of its own", slot.outfit.items->size()) : std::string("as saved"),
-							outfit::HiddenNames(outfit::HiddenSlots(slot.outfit, config::Get().hideHeadwear)));
+						logger::info("Lobby:     outfit: {}", outfit::Describe(slot.outfit, config::Get().hideHeadwear));
 					}
 				}
 				slots.push_back(std::move(slot));
@@ -2690,7 +2688,7 @@ namespace charselect::lobby
 				}
 			}
 			for (const auto& item : wear) {
-				if (std::ranges::find(*slot.dressed, item) == slot.dressed->end() && EquipItem(actor, item)) {
+				if (std::ranges::find(*slot.dressed, item) == slot.dressed->end() && LookupItem(item) && EquipItem(actor, item)) {
 					dressed.push_back(item);
 					++on;
 				}
@@ -2755,9 +2753,8 @@ namespace charselect::lobby
 					if (!outfits::Write(slot.data.characterId, *slot.editedOutfit)) {
 						return false;
 					}
-					logger::info("Lobby: editor saved the outfit of {} '{}': {}; hidden slots: {}", FormatCharacterId(slot.data.characterId), slot.data.name,
-						slot.editedOutfit->items ? std::format("{} items of its own", slot.editedOutfit->items->size()) : std::string("as saved"),
-						outfit::HiddenNames(outfit::HiddenSlots(*slot.editedOutfit, config::Get().hideHeadwear)));
+					logger::info("Lobby: editor saved the outfit of {} '{}': {}", FormatCharacterId(slot.data.characterId), slot.data.name,
+						outfit::Describe(*slot.editedOutfit, config::Get().hideHeadwear));
 					slot.outfit = *slot.editedOutfit;
 				}
 				slot.editedOutfit.reset();

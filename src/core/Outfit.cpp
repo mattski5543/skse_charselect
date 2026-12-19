@@ -85,12 +85,20 @@ namespace charselect::outfit
 		return names.empty() ? "none" : names;
 	}
 
+	std::string Describe(const Outfit& a_outfit, bool a_hideHeadwear)
+	{
+		return std::format("{}; hidden slots: {}", a_outfit.items ? std::format("{} items of its own", a_outfit.items->size()) : std::string("as saved"),
+			HiddenNames(HiddenSlots(a_outfit, a_hideHeadwear)));
+	}
+
 	std::vector<FormRef> Dress(const std::vector<FormRef>& a_saved, const Outfit& a_outfit, std::uint32_t a_hidden,
 		const std::function<std::uint32_t(const FormRef&)>& a_slotsOf, std::vector<FormRef>* a_leftOut)
 	{
 		std::vector<FormRef> wear;
+		constexpr auto kBody = SlotBit(32);
 		for (const auto& item : a_outfit.items ? *a_outfit.items : a_saved) {
-			if (a_hidden != 0 && (a_slotsOf(item) & a_hidden) != 0) {
+			const auto slots = a_slotsOf(item);
+			if ((slots & kBody) == 0 && (slots & a_hidden) != 0) {
 				if (a_leftOut) {
 					a_leftOut->push_back(item);
 				}

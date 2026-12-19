@@ -40,22 +40,27 @@ namespace charselect::paths
 		return *base / local;
 	}
 
+	namespace
+	{
+		// <SKSE folder>\CharSelect\<a_folder>\<ID>.json
+		std::optional<std::filesystem::path> CharacterFile(std::string_view a_folder, std::uint32_t a_characterId)
+		{
+			auto skseDir = logger::log_directory();
+			if (!skseDir) {
+				return std::nullopt;
+			}
+			return *skseDir / "CharSelect" / a_folder / std::format("{}.json", FormatCharacterId(a_characterId));
+		}
+	}
+
 	std::optional<std::filesystem::path> SidecarPath(std::uint32_t a_characterId)
 	{
-		auto skseDir = logger::log_directory();
-		if (!skseDir) {
-			return std::nullopt;
-		}
-		return *skseDir / "CharSelect" / "Characters" / std::format("{}.json", FormatCharacterId(a_characterId));
+		return CharacterFile("Characters", a_characterId);
 	}
 
 	std::optional<std::filesystem::path> OutfitPath(std::uint32_t a_characterId)
 	{
-		auto skseDir = logger::log_directory();
-		if (!skseDir) {
-			return std::nullopt;
-		}
-		return *skseDir / "CharSelect" / "Outfits" / std::format("{}.json", FormatCharacterId(a_characterId));
+		return CharacterFile("Outfits", a_characterId);
 	}
 
 	std::string PresetName(std::uint32_t a_characterId)

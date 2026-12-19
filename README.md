@@ -11,6 +11,7 @@ An SKSE plugin that swaps Skyrim's main menu for a lobby with the characters fro
 - Your latest saves become characters in the lobby, including their equipment, overlays etc.
 - Changing your look with RaceMenu during play keeps you the same character. The game would otherwise start a new character every time, so you'd show up twice (`bKeepCharacterAfterRaceMenu = 0` for the game's own way). Characters split before 1.1.0 stay split. This fix is also planned as a separate mod, for anyone who wants it without the lobby.
 - In-game editor (F8) to set the position and pose of each character, and the camera.
+- Show or hide each character's helmet, hood or circlet in the lobby, so faces show (F8, or `bHideHeadwear` for everyone).
 - 5 pre-configured scenes to choose from. Any named cell can become a lobby once it's set up ([how](docs/CUSTOM_LOBBY.md)).
 - Characters can use furniture and play animations. They're locked in place once set up.
 - Keyboard, mouse and controller support.
@@ -111,6 +112,7 @@ Mods it's been checked with:
 | Mods that start quests at the start of a new game | "New quest" and "location discovered" sounds played in the lobby, many times with some load orders. The lobby now mutes the hidden HUD's sounds. | Fixed in 1.0.5 |
 | Lobbies the game counts as a discovered location (High Hrothgar, Sky Haven Temple) | The "location discovered" music sometimes played as the lobby opened. The lobby now mutes the HUD before the game can play it. | Fixed in 1.1.0 |
 | OBody NG, and other body mods that use RaceMenu's body morphs | Characters could show the wrong body in the lobby. A body changed shortly before saving wasn't picked up, and after going back to the main menu from a game, lobby characters showed default bodies, or OBody gave them random ones. Each save now records the body, the lobby shapes every character to it, and OBody leaves lobby characters alone, so they show the body they were saved with. Armor shows body shapes only if it was built with morphs in BodySlide ("Build Morphs"), as in your game. | Fixed in 1.2.0 |
+| Choose Your Starting Skills and Stats | Its list of starting skills opened over the select screen. It waits for the player's controls to come on, and something in the new game turned them back on. The lobby now keeps them off. | Fixed in 1.3.0 |
 | ENB with a very large face texture (LoreRim and others) | Loading a save could crash or freeze the game. RaceMenu's own face texture export, which Character Select set off on every load, copies the texture in a way that isn't safe there. Character Select no longer uses it. | Fixed in 1.1.0 |
 
 If something looks wrong only after using the lobby, and not when you load the same save from the normal main menu (set `bReplaceMainMenu = 0` to check), please report it with your `CharSelect.log`, ideally with `bDebugLog = 1`. The log has your characters' names and the mods involved, but leaves your Windows user name out of any paths.
@@ -118,6 +120,8 @@ If something looks wrong only after using the lobby, and not when you load the s
 ## Known limitations
 
 - **Enter doesn't show the "missing content" warning.** If you've removed mods since you last played a character, load them with the standard **Load** menu instead.
+- **A character last saved as a werewolf or Vampire Lord** shows with the look they had before they changed. If that save was made with an older version, they show as a hooded stand-in until you save them again in their normal form.
+- **Hooded robes stay on when headwear is hidden**, hood and all: the robe and hood are one piece.
 - **Location overhauls can move furniture around**, so a character might stand instead of sit. Fix it with F8.
 - **Script errors from other mods at startup are normal.** They're setting up in the lobby's game and may complain in the Papyrus log.
 - **Not tested yet:** Mod Organizer 2, other main menu mods.

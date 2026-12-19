@@ -49,6 +49,13 @@ namespace charselect::sidecar
 			return camera && camera->IsInThirdPerson();
 		}
 
+		// A werewolf or Vampire Lord: their look isn't recorded (see Capture).
+		bool InBeastForm()
+		{
+			auto* player = RE::PlayerCharacter::GetSingleton();
+			return player && appearance::IsBeastForm(player->GetRace());
+		}
+
 		void TintWatcherTick()
 		{
 			std::vector<ExportTracker::Ticket> ready;
@@ -59,7 +66,8 @@ namespace charselect::sidecar
 					return;
 				}
 				auto* ui = RE::UI::GetSingleton();
-				if (InThirdPerson() && ui && !ui->GameIsPaused() && lobby::GetState() == lobby::State::kIdle) {
+				// A beast form forces third person; the retry waits for them to change back.
+				if (InThirdPerson() && !InBeastForm() && ui && !ui->GameIsPaused() && lobby::GetState() == lobby::State::kIdle) {
 					ready = g_exports.Pending();
 				}
 			}
@@ -246,6 +254,10 @@ namespace charselect::sidecar
 			}
 			auto* player = RE::PlayerCharacter::GetSingleton();
 			if (!player) {
+				return;
+			}
+			if (InBeastForm()) {
+				logger::info("Sidecar: not exporting {}: the player is in a beast form", FormatCharacterId(id));
 				return;
 			}
 			const auto name = paths::PresetName(id);
